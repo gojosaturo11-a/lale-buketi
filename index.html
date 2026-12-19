@@ -1,503 +1,504 @@
-from __future__ import annotations
-
-import argparse
-import math
-import multiprocessing
-import os
-import sys
-import time
-from collections import deque
-from pathlib import Path
-
-import numpy as np
-import pygame
-
-
-WIDTH, HEIGHT = 1080, 1920
-VIDEO_SCALE = 4 / 3
-FPS = 30
-VIDEO_FOLDER = "video"
-INTRO_SECONDS = 4.0
-LOOP_SECONDS = 11.0
-BACKGROUND = (0, 0, 0)
-SEED = 23
-VIEW_WIDTH = 1.0
-WORKERS = max(1, min(6, (os.cpu_count() or 2) - 2))
-
-PETAL_COUNT = 5
-GLOW_INTENSITY = 1.0
-
-MOON_TIMES = (0.0, 1.5)
-LOWER_STEM_TIMES = (0.1, 1.1)
-BRANCH_TIMES = (0.8, 2.1)
-WRAP_TIMES = (1.2, 2.5)
-LEAF_TIMES = (2.0, 2.8)
-BLOOM_TIMES = (1.4, 2.7, 1.2)
-BOW_TIMES = (2.5, 3.3)
-TAIL_TIMES = (2.8, 3.7)
-PETAL_TIMES = (1.4, 2.4)
-SPARKLE_TIMES = (1.9, 3.6)
-GROW_LIGHT = 1.5
-BLOOM_FLASH = 1.7
-
-FRAME_WIDTH, FRAME_HEIGHT = 413.0, 734.0
-SPRITE_DETAIL = 1.6
-SUPERSAMPLE = 2
-MESH_DETAIL = 4.2
-MESH_FLOOR = 0.62
-
-CHAR_SIZE = 6.75
-LINE_HEIGHT = 0.90
-BOLD = True
-CELL_SAMPLES = (3, 5)
-CELL_FILL = 0.66
-BRIGHTNESS = 1.38
-SHARPNESS = 0.75
-GLOW_TINT = 0.35
-EDGE_CONTRAST, EDGE_SHARE = 0.10, 0.34
-EDGE_FILL = 0.35
-EDGE_LIGHT = 1.10
-DARKEST_LETTER = 0.035
-FONT_NAMES = "consolas,jetbrainsmono,couriernew,dejavusansmono,menlo,monospace"
-HUD_SIZE, HUD_MARGIN = 26, 56
-USERNAME = "diamondart.dev"
-HUD_COLOR = (225, 225, 230)
-HUD_DIM = (128, 112, 120)
-
-KNOT = (265.0, 516.0)
-BOUQUET_CENTER = (205.0, 335.0)
-FLOWER_RADIUS = 30.0
-BACK_DIM = 0.42
-FLOWERS = (
-    (222, 285, 0.92, 0.10, -0.60, 0.34, -1),
-    (138, 290, 0.84, -0.30, -0.10, 0.34, -1),
-    (204, 328, 0.88, 0.10, 0.10, 0.34, -1),
-    (262, 338, 0.92, 0.30, 0.35, 0.36, -1),
-    (292, 380, 0.82, 0.70, 0.30, 0.46, -1),
-    (150, 384, 0.86, -0.10, 0.60, 0.40, -1),
-    (200, 252, 0.94, 0.15, -0.55, 0.34, 0),
-    (120, 318, 0.96, -0.55, 0.10, 0.34, 0),
-    (302, 330, 0.86, 0.35, -0.45, 0.38, 0),
-    (198, 291, 0.92, 0.10, -0.25, 0.30, 0),
-    (141, 352, 0.92, -0.25, 0.45, 0.32, 0),
-    (158, 243, 0.98, -0.12, -0.50, 0.34, 0),
-    (119, 271, 1.00, -0.60, -0.30, 0.32, 0),
-    (322, 322, 0.74, 1.05, -0.35, 0.60, 0),
-    (237, 257, 1.00, 0.30, -0.45, 0.28, 0),
-    (310, 357, 0.86, 0.70, 0.15, 0.36, 0),
-    (108, 369, 0.94, -0.65, 0.15, 0.40, 0),
-    (274, 299, 1.00, 0.50, -0.20, 0.30, 0),
-    (272, 383, 0.94, 0.25, 0.65, 0.36, 0),
-    (170, 350, 0.98, -0.10, 0.20, 0.26, 0),
-    (163, 305, 1.00, -0.25, -0.12, 0.24, 0),
-    (235, 314, 1.04, 0.12, 0.00, 0.22, 0),
-    (222, 357, 1.00, 0.08, 0.28, 0.24, 0),
-    (89, 411, 0.90, -1.00, 0.25, 0.50, 1),
-    (180, 414, 0.96, 0.15, 0.80, 0.40, 1),
-    (127, 412, 0.96, -0.30, 0.40, 0.30, 1),
-)
-PETAL_MESH = (290, 220)
-NOTCH_DEPTH = 0.15
-VEIN_DEPTH = 0.50
-STAMENS = 20
-LIGHT = (-0.46, -0.74, 0.49)
-
-LEAVES = (
-    ((104, 300), (84, 290), (54, 291), 5.4),
-    ((104, 298), (86, 282), (67, 285), 4.4),
-    ((106, 300), (84, 304), (76, 331), 5.0),
-    ((160, 285), (150, 268), (133, 264), 5.0),
-    ((258, 290), (268, 272), (262, 250), 5.4),
-    ((178, 275), (166, 268), (160, 255), 4.0),
-    ((292, 318), (302, 304), (318, 301), 4.2),
-    ((206, 396), (196, 380), (203, 360), 6.0),
-    ((250, 400), (246, 372), (256, 340), 6.0),
-)
-LOWER_STEMS = (
-    ((262, 515), (279, 590), (281, 679), 2.6),
-    ((264, 515), (286, 566), (312, 629), 2.2),
-    ((267, 515), (282, 560), (300, 611), 1.9),
-    ((261, 515), (272, 565), (290, 640), 1.8),
-    ((268, 515), (276, 540), (292, 588), 1.6),
-)
-
-WRAP_FRONT = (((255, 517), (275, 517)), ((203, 500), (300, 478)),
-              ((135, 438), (176, 436), (222, 402), (268, 407), (312, 391)), 0.23)
-WRAP_BACK = (((256, 517), (274, 517)), ((208, 490), (301, 474)),
-             ((141, 434), (186, 404), (236, 392), (284, 378), (311, 392)), 0.15)
-WRAP_SKIRT = (((257, 515), (274, 515)), ((258, 535), (284, 535)),
-              ((262, 566), (272, 580), (281, 573), (290, 584), (297, 572)), 0.20)
-WRAP_CREASES = (
-    (0.86, 1.10, 0.12, 0.45),
-    (0.66, -1.30, 0.36, 0.62),
-    (0.60, 1.40, 0.52, 0.80),
-    (0.80, -0.90, 0.62, 0.94),
-    (0.72, 1.60, 0.24, 0.46),
-)
-
-BOW_LOOPS = (
-    (((0, 0), (14, -11), (34, -11), (50, -3), (43, 7), (22, 5), (0, 2)), 7.0, (0.60, 0.80), 0.35),
-    (((0, 0), (-14, -8), (-32, 3), (-43, 19), (-33, 25), (-16, 13), (0, 3)), 6.6, (0.90, 0.44), 1.2),
-)
-BOW_TAILS = (
-    (((0, 2), (-12, 18), (-30, 34), (-27, 58), (-37, 84)), 5.4, 0.4),
-    (((0, 3), (-5, 26), (3, 52), (-4, 78), (2, 103)), 5.0, 2.0),
-    (((2, 2), (20, 14), (42, 24), (45, 46), (59, 78)), 5.2, 3.4),
-)
-
-SWAY = 5.5
-FLOWER_BOB = 1.1
-FLOWER_TURN = 3.0
-RIBBON_SWAY = 5.0
-LIGHT_BREATH = 0.28
-
-MOON_CENTER, MOON_RADIUS = (140.0, 262.0), 92.0
-MOON_LIGHT, MOON_HALO, MOON_RISE = 0.39, 0.15, 16.0
-GUST_TIMES = (0.00, 0.13, 0.32, 0.62)
-GUST_LEAN, GUST_FLUTTER = 10.0, 0.16
-STORM_PETALS = 64
-STORM_START = (-0.13, 0.34)
-STORM_SECONDS = (2.4, 4.2)
-SPARKLES, AIR_SPARKLES = 64, 26
-SPARKLE_REACH = (6.0, 17.0)
-SPARKLE_WIDTH = 0.62
-SPARKLE_RATE = (3, 7)
-SPARKLE_LIGHT = 2.6
-SPARKLE_SHARPNESS = 7.0
-
-PETAL_PATHS = (
-    (((436, 190), (386, 300), (384, 440), (322, 560), (236, 668), (170, 790)), 2, 27.0, (0.2, 1.3), 1.0, (2, 1, 3)),
-    (((92, 408), (64, 470), (46, 560), (34, 630), (2, 700), (-40, 760)), 2, 21.0, (0.6, 0.9), 0.62, (1, 2, 2)),
-    (((318, 322), (352, 319), (372, 380), (366, 470), (396, 560), (440, 640)), 1, 20.0, (0.3, 0.5), 0.85, (1, 1, 1)),
-)
-FALLING_SLIM = 0.66
-PETAL_PATH_START = (0.335, 0.28, 0.16)
-PETAL_PATH_HIDDEN = (0.0, 0.12, 0.25)
-DUST_COUNT = 240
-DUST_SIZE = (0.45, 1.7)
-
-PETAL_DEEP = (148, 88, 100)
-PETAL_BODY = (218, 160, 164)
-PETAL_PALE = (250, 208, 202)
-PETAL_SHADE = (142, 108, 122)
-PETAL_VEIN = (150, 74, 92)
-RIM_WARM = (255, 214, 190)
-RIM_PALE = (255, 228, 225)
-CENTER_DARK = (74, 28, 36)
-CENTER_LIGHT = (98, 42, 50)
-ANTHER_LIGHT = (176, 96, 84)
-BRANCH_DARK = (62, 39, 35)
-BRANCH_LIGHT = (112, 78, 72)
-LEAF_DARK = (74, 66, 56)
-LEAF_LIGHT = (156, 108, 88)
-WRAP_SHADE = (158, 139, 147)
-WRAP_PALE = (243, 229, 245)
-WRAP_SHINE = (255, 246, 248)
-RIBBON_DARK = (46, 35, 74)
-RIBBON_BODY = (75, 59, 110)
-RIBBON_LIGHT = (110, 90, 158)
-RIBBON_SHINE = (196, 168, 238)
-MOON_PALE = (255, 212, 198)
-MOON_SEA = (158, 104, 124)
-HALO_COLOR = (226, 150, 160)
-GROW_COLOR = (255, 206, 196)
-SPARKLE_COLOR = (255, 238, 234)
-DUST_COLORS = ((255, 209, 220), (255, 240, 245), (255, 206, 160))
-
-BLOOM_SCALE = 4
-BLOOM_RADII = (2, 6, 18)
-BLOOM_GAINS = (0.32, 0.28, 0.19)
-BLOOM_THRESHOLD = 0.30
-BLOOM_TINT = (1.0, 0.72, 0.66)
-
-NONE_M, PETAL_M, POLLEN_M, BRANCH_M, LEAF_M, WRAP_M, RIBBON_M, MOON_M, SPARK_M = range(9)
-WORDS = {
-    PETAL_M: "sakurapetalbloompink",
-    POLLEN_M: "*.:o",
-    BRANCH_M: "branchstem",
-    LEAF_M: "leaf",
-    RIBBON_M: "ribbonbowtie",
-    MOON_M: "moonlight",
-    SPARK_M: "*+\u00b7",
-}
-WRAP_STROKES = "\\|/"
-EDGE_CHARS = "/\\|_-=()[]<>^v~'`\",.:;+*LJTYV7rjilcoxzbdpq"
-LUMA = np.array([0.30, 0.59, 0.11], np.float32)
-
-TAU = 2 * math.pi
-
-
-def tone(color) -> np.ndarray:
-    return np.array(color, np.float32) / 255.0
-
-
-def smoothstep(low, high, value):
-    t = np.clip((value - low) / (high - low), 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
-
-
-def mix(first, second, amount) -> np.ndarray:
-    amount = np.asarray(amount, np.float32)
-    return first + (second - first) * amount[..., None]
-
-
-def unit(vector) -> np.ndarray:
-    vector = np.asarray(vector, np.float32)
-    return vector / np.linalg.norm(vector)
-
-
-def steps(count: int, detail: float) -> int:
-    return round(count * max(MESH_FLOOR, detail / MESH_DETAIL))
-
-
-def progress(times, seconds: float) -> float:
-    return float(np.clip((seconds - times[0]) / (times[1] - times[0]), 0.0, 1.0))
-
-
-def growing(distance, amount: float):
-    if amount >= 1.0:
-        return None
-    edge = 1.16 * amount
-
-    def veil(x, y):
-        far = distance(x, y)
-        return smoothstep(edge, edge - 0.12, far), GROW_LIGHT * np.exp(-((far - edge + 0.07) / 0.05) ** 2)
-    return veil
-
-
-def curve(points, t: np.ndarray) -> np.ndarray:
-    points = np.asarray(points, np.float32)
-    padded = np.vstack([2 * points[0] - points[1], points, 2 * points[-1] - points[-2]])
-    place = np.clip(t, 0.0, 1.0) * (len(points) - 1)
-    index = np.minimum(place.astype(np.int64), len(points) - 2)
-    f = (place - index)[..., None]
-    a, b, c, d = (padded[index + k] for k in range(4))
-    return 0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f ** 2 + (3 * b - a - 3 * c + d) * f ** 3)
-
-
-def bezier(start, control, end, t: np.ndarray) -> np.ndarray:
-    start, control, end = (np.asarray(p, np.float32) for p in (start, control, end))
-    t = t[..., None]
-    return (1 - t) ** 2 * start + 2 * t * (1 - t) * control + t ** 2 * end
-
-
-def sideways(line: np.ndarray) -> np.ndarray:
-    along = np.gradient(line, axis=0)
-    side = np.stack([-along[:, 1], along[:, 0]], -1)
-    return side / np.maximum(np.linalg.norm(side, axis=1, keepdims=True), 1e-6)
-
-
-def surface_normals(position: np.ndarray) -> np.ndarray:
-    normal = np.cross(np.gradient(position, axis=0), np.gradient(position, axis=1))
-    normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-9)
-    return normal * np.where(normal[..., 2:] < 0, -1.0, 1.0)
-
-
-def box_blur(image: np.ndarray, radius: int, axis: int) -> np.ndarray:
-    pad = [(0, 0)] * image.ndim
-    pad[axis] = (radius + 1, radius)
-    total = np.cumsum(np.pad(image, pad), axis=axis, dtype=np.float32)
-    size, width = image.shape[axis], 2 * radius + 1
-    high = np.take(total, np.arange(width, width + size), axis=axis)
-    return ((high - np.take(total, np.arange(size), axis=axis)) / width).astype(np.float32)
-
-
-def soft_blur(image: np.ndarray, radius: int) -> np.ndarray:
-    for _ in range(3):
-        image = box_blur(box_blur(image, radius, 0), radius, 1)
-    return image
-
-
-class Sprite:
-    def __init__(self, image: np.ndarray, kind: np.ndarray, low, detail: float):
-        self.height, self.width = kind.shape
-        self.image = image.reshape(-1, 7)
-        self.kind = kind.reshape(-1)
-        solid = self.image[:, 6] > 0
-        self.seen = solid.copy()
-        self.seen[:-self.width - 1] |= solid[self.width + 1:]
-        self.low = np.asarray(low, np.float32)
-        self.high = self.low + np.array([self.width, self.height]) / detail
-        self.detail = detail
-
-
-class Parts:
-    def __init__(self):
-        self.items = []
-
-    def add(self, position, color, shine, kind: int, alpha=1.0) -> None:
-        position = np.asarray(position, np.float32)
-        shape = position.shape[:-1]
-        layer = np.empty((*shape, 7), np.float32)
-        opacity = np.broadcast_to(np.asarray(alpha, np.float32), shape)
-        layer[..., :3] = np.broadcast_to(color, (*shape, 3)) * opacity[..., None]
-        layer[..., 3:6] = np.broadcast_to(shine, (*shape, 3))
-        layer[..., 6] = opacity
-        self.items.append((position.reshape(-1, 3), layer.reshape(-1, 7), np.full(position.size // 3, kind, np.uint8)))
-
-    def sprite(self, detail: float, shadow: float = 0.0) -> Sprite:
-        position, layer, kind = (np.concatenate(part) for part in zip(*self.items))
-        pad = 4.0 + 8.0 * (shadow > 0)
-        low = np.floor(position[:, :2].min(axis=0) - pad)
-        size = np.ceil((position[:, :2].max(axis=0) + pad - low) * detail).astype(np.int64)
-        fine = size * SUPERSAMPLE
-        cell = ((position[:, :2] - low) * detail * SUPERSAMPLE).astype(np.int64)
-        flat = cell[:, 1] * fine[0] + cell[:, 0]
-        top = np.full(fine[0] * fine[1], -1, np.int64)
-        order = np.argsort(position[:, 2], kind="stable")
-        top[flat[order]] = order
-        filled = np.flatnonzero(top >= 0)
-        image = np.zeros((fine[0] * fine[1], 7), np.float32)
-        image[filled] = layer[top[filled]]
-        kinds = np.zeros(fine[0] * fine[1], np.uint8)
-        kinds[filled] = kind[top[filled]]
-        image = image.reshape(size[1], SUPERSAMPLE, size[0], SUPERSAMPLE, 7).mean(axis=(1, 3))
-        kinds = kinds.reshape(size[1], SUPERSAMPLE, size[0], SUPERSAMPLE).max(axis=(1, 3))
-        if shadow:
-            dark = soft_blur(image[..., 6], max(1, round(2.2 * detail))) * shadow
-            image[..., 6] += (1 - image[..., 6]) * dark
-        return Sprite(image, kinds, low, detail)
-
-
-def petal_shape(u: np.ndarray, v: np.ndarray, cup: float, wave) -> np.ndarray:
-    width = 0.75 * u ** 0.80 * (1.0 - 0.48 * u ** 3.8)
-    notch = NOTCH_DEPTH * np.exp(-(v / 0.24) ** 2) * u ** 7
-    along = u * (1.0 - (0.12 * v ** 2 + 0.22 * v ** 4) * u ** 2) - notch
-    along = along + 0.014 * np.sin(8 * v + wave[0]) * u ** 8
-    across = v * width * (1.0 + 0.025 * np.sin(13 * u + wave[1]))
-    height = cup * u ** 1.7 + 0.09 * v ** 2 * u + 0.045 * v * u
-    height = height + 0.035 * np.sin(5.5 * v + wave[2]) * u ** 2 - 0.07 * smoothstep(0.75, 1.0, u)
-    return np.stack([along, across, height], axis=-1).astype(np.float32)
-
-
-def petal_tint(u: np.ndarray, v: np.ndarray, light: np.ndarray, wave) -> np.ndarray:
-    color = mix(tone(PETAL_DEEP), tone(PETAL_BODY), smoothstep(0.10, 0.52, u))
-    color = mix(color, tone(PETAL_PALE), 0.75 * smoothstep(0.50, 1.0, u))
-    fan = np.abs(np.sin(math.pi * (3.5 * v + 0.35 * np.sin(5 * u + wave[0]) * v)))
-    vein = np.exp(-(fan / 0.24) ** 2) * smoothstep(0.08, 0.25, u) * smoothstep(1.0, 0.55, u)
-    color = mix(color, tone(PETAL_VEIN), VEIN_DEPTH * vein)
-    cool = color * (tone(PETAL_SHADE) / tone(PETAL_BODY)) * 0.86
-    return mix(cool, color * 1.04, np.clip(light, 0, 1)) * (0.60 + 0.46 * np.clip(light, 0, 1.15))[..., None]
-
-
-def petal_edge(u: np.ndarray, v: np.ndarray) -> np.ndarray:
-    return np.maximum(smoothstep(0.925, 0.99, u), smoothstep(0.90, 0.985, np.abs(v)) * smoothstep(0.25, 0.6, u))
-
-
-def facing(x: float, y: float, spin: float) -> np.ndarray:
-    normal = unit((x, y, 1.0))
-    side = unit(np.cross((0.0, 1.0, 0.0), normal))
-    up = np.cross(normal, side)
-    c, s = math.cos(spin), math.sin(spin)
-    turn = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]], np.float32)
-    return turn @ np.stack([side, up, normal]).astype(np.float32)
-
-
-def sun_level(x: float, y: float) -> float:
-    dx, dy = x - BOUQUET_CENTER[0], y - BOUQUET_CENTER[1]
-    return float(np.clip(0.56 - 0.0016 * dx - 0.0046 * dy, 0.12, 1.0))
-
-
-def build_flower(spec, rng: np.random.Generator, detail: float, bloom: float = 1.0) -> Sprite:
-    x, y, size, tilt_x, tilt_y, cup, _ = spec
-    closed = 1.0 - bloom
-    density = detail if closed == 0 else 0.80 * detail * (0.40 + 0.60 * bloom)
-    rows, columns = (steps(n, detail) if closed == 0 else round(n * density / MESH_DETAIL) for n in PETAL_MESH)
-    radius, sun = FLOWER_RADIUS * size * (0.22 + 0.78 * bloom), sun_level(x, y) * (BACK_DIM if spec[6] < 0 else 1.0)
-    matrix = facing(tilt_x, tilt_y, rng.uniform(0, TAU))
-    parts = Parts()
-    u, v = np.meshgrid(np.linspace(0.03, 1, rows, dtype=np.float32),
-                       np.linspace(-1, 1, columns, dtype=np.float32), indexing="ij")
-    toward = unit(LIGHT[:2])
-    raised = 1.25 * closed
-    fold = np.array([[math.cos(raised), 0, math.sin(raised)], [0, 1 - 0.50 * closed, 0],
-                     [-math.sin(raised), 0, math.cos(raised)]], np.float32)
-    for number in range(5):
-        wave = rng.uniform(0, TAU, 3)
-        angle = TAU * number / 5 + rng.normal(0, 0.05) - 0.9 * closed
-        local = petal_shape(u, v, cup + rng.normal(0, 0.035), wave)
-        c, s = math.cos(angle), math.sin(angle)
-        around = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]], np.float32)
-        place = local @ fold @ around @ matrix * np.float32(rng.uniform(0.95, 1.04))
-        normal = surface_normals(place)
-        lean = place[..., 0] * toward[0] + place[..., 1] * toward[1]
-        light = 0.60 * sun + 0.46 * lean + 0.42 * np.clip(normal @ unit(LIGHT), 0, 1) - 0.06
-        light = light - 0.42 * smoothstep(0.35, 1.0, np.abs(v)) * smoothstep(0.95, 0.45, u)
-        color = petal_tint(u, v, light, wave)
-        core = smoothstep(0.25, 0.08, u + 0.06 * np.sin(17 * v + wave[1]))
-        color = mix(color, tone(CENTER_LIGHT), 0.85 * core)
-        edge = petal_edge(u, v)
-        color = mix(color, tone(PETAL_PALE) * (0.62 + 0.38 * sun), 0.45 * edge)
-        catch = smoothstep(-0.15, 0.85, lean) * (0.12 + 0.88 * sun ** 1.3)
-        wash = 0.16 * smoothstep(0.35, 1.0, u) * catch
-        shine = tone(RIM_WARM) * wash[..., None] + tone(RIM_PALE) * (0.62 * edge * catch)[..., None]
-        parts.add(place * radius, color, shine, PETAL_M)
-    if bloom > 0.3:
-        add_stamens(parts, rng, matrix, radius * bloom, sun)
-    return parts.sprite(detail, shadow=0.55 * bloom)
-
-
-def add_stamens(parts: Parts, rng: np.random.Generator, matrix: np.ndarray, radius: float, sun: float) -> None:
-    angle = TAU * (np.arange(STAMENS) + rng.uniform(-0.35, 0.35, STAMENS)) / STAMENS
-    s = np.linspace(0, 1, 100)[:, None]
-    out = rng.uniform(0.18, 0.40, STAMENS) * s
-    rise = np.broadcast_to(0.05 + 0.24 * s * (1 - 0.35 * s), out.shape)
-    line = np.stack([np.cos(angle) * out, np.sin(angle) * out, rise], -1).astype(np.float32) @ matrix * radius
-    turn = np.linspace(0, TAU, 28, endpoint=False)
-    circle = np.stack([np.cos(turn), np.sin(turn), 0 * turn], -1)
-    disc = np.concatenate([r * circle for r in np.linspace(0, 1, 9)])
-    parts.add(line[:, :, None] + 0.24 * disc[::5], tone(CENTER_LIGHT) * (0.75 + 0.35 * sun), 0.0, POLLEN_M)
-    tips = line[-1][:, None] + rng.uniform(0.55, 0.85, (STAMENS, 1, 1)) * disc + (0, 0, 1)
-    lit = np.broadcast_to(smoothstep(0.1, 1.0, -(disc[:, 0] + disc[:, 1])), tips.shape[:2])
-    parts.add(tips, mix(tone(CENTER_DARK), tone(ANTHER_LIGHT), 0.75 * lit), 0.0, POLLEN_M)
-
-
-def add_strip(parts: Parts, line: np.ndarray, width: np.ndarray, depth: float, shine, rows: int = 50) -> None:
-    side = sideways(line)
-    v = np.linspace(-1, 1, rows, dtype=np.float32)
-    flat = line[:, None] + side[:, None] * (width[:, None] * v)[..., None]
-    toward = side @ unit(LIGHT[:2])
-    lit = np.clip(0.42 + 0.55 * toward[:, None] * v, 0, 1) * np.sqrt(np.clip(1 - 0.75 * v ** 2, 0, 1))
-    glint = smoothstep(0.50, 0.9, toward[:, None] * v) * np.asarray(shine)[:, None]
-    place = np.concatenate([flat, np.full((*flat.shape[:2], 1), depth)], -1)
-    parts.add(place, mix(tone(BRANCH_DARK), tone(BRANCH_LIGHT), lit), tone(RIM_WARM) * glint[..., None], BRANCH_M)
-
-
-def build_branches(detail: float) -> Sprite:
-    parts = Parts()
-    t = np.linspace(0, 1, steps(3200, detail))
-    for number, (x, y, *_) in enumerate(FLOWERS):
-        start = (KNOT[0] - 6 + 12 * (number * 0.618 % 1), KNOT[1])
-        control = (236 + 0.22 * (x - 205) + 7 * math.sin(number * 2.4), 428 + 0.12 * (y - 335))
-        add_strip(parts, bezier(start, control, (x, y), t), 1.35 - 0.45 * t, number * 0.1, 0.18 * t)
-    return parts.sprite(detail)
-
-
-def build_lower_stems(detail: float) -> Sprite:
-    parts = Parts()
-    t = np.linspace(0, 1, steps(2400, detail))
-    for number, (start, control, end, width) in enumerate(LOWER_STEMS):
-        line = bezier(start, control, end, t)
-        line[:, 0] += 2.0 * np.sin(6 * t + 2.1 * number) * t
-        knots = sum(np.exp(-((t - k) / 0.012) ** 2) for k in (0.38 + 0.05 * number, 0.71 - 0.04 * number))
-        add_strip(parts, line, width * (1 - 0.18 * t) * (1 + 0.28 * knots), -number * 0.2, 0.16 * smoothstep(0.2, 0.6, t),
-                  steps(80, detail))
-    return parts.sprite(detail, shadow=0.4)
-
-
-def build_leaf(spec, detail: float) -> Sprite:
-    start, control, end, width = spec
-    parts = Parts()
-    t = np.linspace(0, 1, steps(800, detail))
-    v = np.linspace(-1, 1, steps(180, detail))
-    line = bezier(start, control, end, t) - np.asarray(start, np.float32)
-    side = sideways(line)
-    shape = width * np.sin(math.pi * t ** 0.8) ** 0.85 * (1 - 0.35 * t)
-    flat = line[:, None] + side[:, None] * (shape[:, None] * v)[..., None]
-    branching = np.sin(math.pi * (9 * t[:, None] - 2.4 * np.abs(v)))
-    vein = np.exp(-(v / 0.07) ** 2) + 0.45 * np.exp(-(branching / 0.22) ** 2)
-    sun = sun_level(*end)
-    half = np.sign(v) * (side @ unit(LIGHT[:2]))[:, None]
-    lit = np.clip(0.15 + 0.35 * sun + 0.30 * half + 0.24 * vein, 0, 1)
-    edge = smoothstep(0.84, 0.97, np.abs(v)) * smoothstep(0.1, 0.5, t)[:, None]
-    place = np.concatenate([fl
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>@diamondart.dev — Sakura Bouquet</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      font-family: Consolas, "JetBrains Mono", "Courier New", monospace;
+    }
+    .stage {
+      position: relative;
+      height: 100vh;
+      aspect-ratio: 413 / 734;
+      max-width: 100vw;
+      background: #000;
+      box-shadow: 0 0 80px rgba(226, 150, 160, 0.16);
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .hud {
+      position: absolute;
+      top: 18px;
+      left: 20px;
+      color: rgba(225, 225, 230, 0.9);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      pointer-events: none;
+      text-shadow: 0 0 10px rgba(255, 206, 196, 0.35);
+    }
+    .controls {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      display: flex;
+      gap: 8px;
+      opacity: 0.72;
+      transition: opacity 0.2s;
+    }
+    .controls:hover { opacity: 1; }
+    button {
+      background: rgba(20, 16, 28, 0.75);
+      color: #e6dce8;
+      border: 1px solid rgba(255, 206, 196, 0.25);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <canvas id="scene" width="413" height="734"></canvas>
+    <div class="hud">@diamondart.dev</div>
+    <div class="controls">
+      <button id="replayBtn" type="button">Baştan</button>
+      <button id="asciiBtn" type="button">ASCII: Açık</button>
+    </div>
+  </div>
+
+  <script>
+    const FRAME_WIDTH = 413;
+    const FRAME_HEIGHT = 734;
+    const LOOP_SECONDS = 11.0;
+
+    const KNOT = [265.0, 516.0];
+    const BOUQUET_CENTER = [205.0, 335.0];
+    const FLOWER_RADIUS = 30.0;
+    const BACK_DIM = 0.42;
+    const PETAL_COUNT = 5;
+
+    const MOON_TIMES = [0.0, 1.5];
+    const LOWER_STEM_TIMES = [0.1, 1.1];
+    const BRANCH_TIMES = [0.8, 2.1];
+    const WRAP_TIMES = [1.2, 2.5];
+    const LEAF_TIMES = [2.0, 2.8];
+    const BLOOM_TIMES = [1.4, 2.7, 1.2];
+    const BOW_TIMES = [2.5, 3.3];
+    const PETAL_TIMES = [1.4, 2.4];
+
+    const MOON_CENTER = [140.0, 262.0];
+    const MOON_RADIUS = 92.0;
+    const MOON_HALO = 0.15;
+    const MOON_RISE = 16.0;
+
+    const SWAY = 5.5;
+    const FLOWER_BOB = 1.1;
+    const RIBBON_SWAY = 5.0;
+    const DUST_COUNT = 240;
+
+    const FLOWERS = [
+      [222, 285, 0.92, 0.10, -0.60, 0.34, -1],
+      [138, 290, 0.84, -0.30, -0.10, 0.34, -1],
+      [204, 328, 0.88, 0.10, 0.10, 0.34, -1],
+      [262, 338, 0.92, 0.30, 0.35, 0.36, -1],
+      [292, 380, 0.82, 0.70, 0.30, 0.46, -1],
+      [150, 384, 0.86, -0.10, 0.60, 0.40, -1],
+      [200, 252, 0.94, 0.15, -0.55, 0.34, 0],
+      [120, 318, 0.96, -0.55, 0.10, 0.34, 0],
+      [302, 330, 0.86, 0.35, -0.45, 0.38, 0],
+      [198, 291, 0.92, 0.10, -0.25, 0.30, 0],
+      [141, 352, 0.92, -0.25, 0.45, 0.32, 0],
+      [158, 243, 0.98, -0.12, -0.50, 0.34, 0],
+      [119, 271, 1.00, -0.60, -0.30, 0.32, 0],
+      [322, 322, 0.74, 1.05, -0.35, 0.60, 0],
+      [237, 257, 1.00, 0.30, -0.45, 0.28, 0],
+      [310, 357, 0.86, 0.70, 0.15, 0.36, 0],
+      [108, 369, 0.94, -0.65, 0.15, 0.40, 0],
+      [274, 299, 1.00, 0.50, -0.20, 0.30, 0],
+      [272, 383, 0.94, 0.25, 0.65, 0.36, 0],
+      [170, 350, 0.98, -0.10, 0.20, 0.26, 0],
+      [163, 305, 1.00, -0.25, -0.12, 0.24, 0],
+      [235, 314, 1.04, 0.12, 0.00, 0.22, 0],
+      [222, 357, 1.00, 0.08, 0.28, 0.24, 0],
+      [89, 411, 0.90, -1.00, 0.25, 0.50, 1],
+      [180, 414, 0.96, 0.15, 0.80, 0.40, 1],
+      [127, 412, 0.96, -0.30, 0.40, 0.30, 1],
+    ];
+
+    const LEAVES = [
+      [[104, 300], [84, 290], [54, 291], 5.4],
+      [[104, 298], [86, 282], [67, 285], 4.4],
+      [[106, 300], [84, 304], [76, 331], 5.0],
+      [[160, 285], [150, 268], [133, 264], 5.0],
+      [[258, 290], [268, 272], [262, 250], 5.4],
+      [[178, 275], [166, 268], [160, 255], 4.0],
+      [[292, 318], [302, 304], [318, 301], 4.2],
+      [[206, 396], [196, 380], [203, 360], 6.0],
+      [[250, 400], [246, 372], [256, 340], 6.0],
+    ];
+
+    const LOWER_STEMS = [
+      [[262, 515], [279, 590], [281, 679], 2.6],
+      [[264, 515], [286, 566], [312, 629], 2.2],
+      [[267, 515], [282, 560], [300, 611], 1.9],
+      [[261, 515], [272, 565], [290, 640], 1.8],
+      [[268, 515], [276, 540], [292, 588], 1.6],
+    ];
+
+    const BOW_LOOPS = [
+      [[[0, 0], [14, -11], [34, -11], [50, -3], [43, 7], [22, 5], [0, 2]], 7.0],
+      [[[0, 0], [-14, -8], [-32, 3], [-43, 19], [-33, 25], [-16, 13], [0, 3]], 6.6],
+    ];
+
+    const BOW_TAILS = [
+      [[[0, 2], [-12, 18], [-30, 34], [-27, 58], [-37, 84]], 5.4],
+      [[[0, 3], [-5, 26], [3, 52], [-4, 78], [2, 103]], 5.0],
+      [[[2, 2], [20, 14], [42, 24], [45, 46], [59, 78]], 5.2],
+    ];
+
+    const PETAL_PATHS = [
+      [[[436, 190], [386, 300], [384, 440], [322, 560], [236, 668], [170, 790]], 2, 27.0, [0.2, 1.3], 1.0],
+      [[[92, 408], [64, 470], [46, 560], [34, 630], [2, 700], [-40, 760]], 2, 21.0, [0.6, 0.9], 0.62],
+      [[[318, 322], [352, 319], [372, 380], [366, 470], [396, 560], [440, 640]], 1, 20.0, [0.3, 0.5], 0.85],
+    ];
+
+    const DUST_COLORS = ["rgba(255,209,220,0.8)", "rgba(255,240,245,0.75)", "rgba(255,206,160,0.7)"];
+    const WORDS = {
+      petal: "sakurapetalbloompink",
+      moon: "moonlight",
+      ribbon: "ribbonbowtie",
+      leaf: "leaf",
+    };
+
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+    const replayBtn = document.getElementById("replayBtn");
+    const asciiBtn = document.getElementById("asciiBtn");
+
+    let asciiOverlay = true;
+    let startTime = performance.now();
+
+    function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+    function progress(range, t) { return clamp01((t - range[0]) / (range[1] - range[0])); }
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return () => {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    const rng = mulberry32(23);
+    const dust = Array.from({ length: DUST_COUNT }, () => ({
+      x: rng() * FRAME_WIDTH,
+      y: rng() * FRAME_HEIGHT,
+      r: 0.45 + rng() * 1.25,
+      color: DUST_COLORS[Math.floor(rng() * DUST_COLORS.length)],
+      phase: rng() * Math.PI * 2,
+    }));
+
+    function quadBezier(p0, p1, p2, t) {
+      const u = 1 - t;
+      return [
+        u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0],
+        u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1],
+      ];
+    }
+
+    function catmullPoint(pts, t) {
+      const n = pts.length - 1;
+      const x = clamp01(t) * n;
+      const i = Math.min(Math.floor(x), n - 1);
+      const f = x - i;
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[i];
+      const p2 = pts[Math.min(n, i + 1)];
+      const p3 = pts[Math.min(n, i + 2)];
+      const f2 = f * f, f3 = f2 * f;
+      return [
+        0.5 * (2*p1[0] + (-p0[0]+p2[0])*f + (2*p0[0]-5*p1[0]+4*p2[0]-p3[0])*f2 + (-p0[0]+3*p1[0]-3*p2[0]+p3[0])*f3),
+        0.5 * (2*p1[1] + (-p0[1]+p2[1])*f + (2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*f2 + (-p0[1]+3*p1[1]-3*p2[1]+p3[1])*f3),
+      ];
+    }
+
+    function drawCurve(pts, width, strokeStyle, alpha = 1) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = strokeStyle;
+      ctx.lineWidth = width;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      const steps = 36;
+      for (let i = 0; i <= steps; i++) {
+        const [x, y] = catmullPoint(pts, i / steps);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawMoon(t) {
+      const amt = progress(MOON_TIMES, t);
+      if (amt <= 0) return;
+      const [cx, cy] = [MOON_CENTER[0], MOON_CENTER[1] - MOON_RISE * (1 - amt)];
+      ctx.save();
+      for (let i = 7; i >= 1; i--) {
+        const r = MOON_RADIUS * (1 + i * 0.22);
+        const grad = ctx.createRadialGradient(cx, cy, MOON_RADIUS * 0.6, cx, cy, r);
+        grad.addColorStop(0, `rgba(226,150,160,${MOON_HALO * amt * (i / 7)})`);
+        grad.addColorStop(1, "rgba(226,150,160,0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const mGrad = ctx.createRadialGradient(cx - 22, cy - 16, 12, cx, cy, MOON_RADIUS);
+      mGrad.addColorStop(0, `rgba(255,228,225,${amt})`);
+      mGrad.addColorStop(0.65, `rgba(255,212,198,${amt})`);
+      mGrad.addColorStop(1, `rgba(158,104,124,${amt})`);
+      ctx.fillStyle = mGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, MOON_RADIUS, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (asciiOverlay) {
+        ctx.fillStyle = `rgba(90,45,65,${0.25 * amt})`;
+        ctx.font = "700 10px monospace";
+        const word = WORDS.moon;
+        for (let row = -5; row <= 5; row++) {
+          const y = cy + row * 12;
+          for (let col = -5; col <= 5; col++) {
+            const x = cx + col * 11;
+            const d = Math.hypot(x - cx, y - cy);
+            if (d < MOON_RADIUS - 8) {
+              const ch = word[(Math.abs(row * 7 + col * 3)) % word.length];
+              ctx.fillText(ch, x - 3, y + 3);
+            }
+          }
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawFlower(spec, t, idx) {
+      const [x, y, size, , , , layer] = spec;
+      const bloomAmt = progress([BLOOM_TIMES[0] + idx * 0.02, BLOOM_TIMES[1] + idx * 0.02], t);
+      const sway = SWAY * Math.sin(t * 1.15) * progress(BRANCH_TIMES, t);
+      const bob = FLOWER_BOB * Math.sin(t * 1.7 + idx * 0.7);
+      const cx = x + sway;
+      const cy = y + bob;
+      const r = FLOWER_RADIUS * size * (0.28 + 0.72 * bloomAmt);
+      const dim = layer < 0 ? BACK_DIM : 1.0;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(0.12 * Math.sin(t * 0.9 + idx));
+
+      for (let p = 0; p < PETAL_COUNT; p++) {
+        const angle = (p * Math.PI * 2) / PETAL_COUNT + idx * 0.25;
+        ctx.save();
+        ctx.rotate(angle);
+        const grad = ctx.createRadialGradient(0, -r * 0.2, 1, 0, -r * 0.65, r * 1.1);
+        grad.addColorStop(0, `rgba(148,88,100,${0.95 * dim})`);
+        grad.addColorStop(0.55, `rgba(218,160,164,${0.96 * dim})`);
+        grad.addColorStop(1, `rgba(250,208,202,${0.98 * dim})`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(-r * 0.72, -r * 0.35, -r * 0.56, -r * 1.12, -r * 0.1, -r * 1.18);
+        ctx.lineTo(0, -r * 0.98);
+        ctx.lineTo(r * 0.1, -r * 1.18);
+        ctx.bezierCurveTo(r * 0.56, -r * 1.12, r * 0.72, -r * 0.35, 0, 0);
+        ctx.fill();
+
+        if (asciiOverlay && bloomAmt > 0.35) {
+          ctx.fillStyle = `rgba(98,42,50,${0.48 * dim * bloomAmt})`;
+          ctx.font = "700 8px monospace";
+          const word = WORDS.petal;
+          ctx.fillText(word[(p + idx) % word.length], -3, -r * 0.55);
+        }
+        ctx.restore();
+      }
+
+      ctx.fillStyle = `rgba(98,42,50,${dim})`;
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(2, r * 0.22), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawWrap(t) {
+      const amt = progress(WRAP_TIMES, t);
+      if (amt <= 0) return;
+      const sway = SWAY * 0.55 * Math.sin(t * 1.15);
+      ctx.save();
+      ctx.globalAlpha = amt;
+      ctx.translate(sway, 0);
+
+      const grad = ctx.createLinearGradient(135, 390, 315, 575);
+      grad.addColorStop(0, "rgba(243,229,245,0.92)");
+      grad.addColorStop(0.55, "rgba(198,176,204,0.88)");
+      grad.addColorStop(1, "rgba(158,139,147,0.95)");
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(255, 517);
+      ctx.lineTo(135, 438);
+      ctx.quadraticCurveTo(222, 402, 312, 391);
+      ctx.lineTo(275, 517);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(255,246,248,0.45)";
+      ctx.lineWidth = 1.5;
+      for (const [x1, y1, x2, y2] of [
+        [262, 515, 185, 432],
+        [265, 515, 228, 412],
+        [268, 515, 276, 405],
+      ]) {
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawBow(t) {
+      const amt = progress(BOW_TIMES, t);
+      if (amt <= 0) return;
+      const sway = RIBBON_SWAY * Math.sin(t * 1.4);
+      ctx.save();
+      ctx.translate(KNOT[0] + sway, KNOT[1] - 12);
+      ctx.globalAlpha = amt;
+
+      for (const [pts, w] of BOW_TAILS) {
+        drawCurve(pts, w, "#4b3b6e", 0.95);
+      }
+      for (const [pts, w] of BOW_LOOPS) {
+        drawCurve(pts, w, "#6e5a9e", 0.98);
+      }
+      ctx.fillStyle = "#c4a8ee";
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function render(now) {
+      const t = ((now - startTime) / 1000) % LOOP_SECONDS;
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
+
+      drawMoon(t);
+
+      const sway = SWAY * Math.sin(t * 1.15) * progress(BRANCH_TIMES, t);
+
+      const stemAmt = progress(LOWER_STEM_TIMES, t);
+      if (stemAmt > 0) {
+        for (const [p0, p1, p2, w] of LOWER_STEMS) {
+          ctx.save();
+          ctx.globalAlpha = stemAmt;
+          ctx.strokeStyle = "#704e48";
+          ctx.lineWidth = w;
+          ctx.beginPath();
+          const end = quadBezier(p0, p1, p2, stemAmt);
+          ctx.moveTo(p0[0] + sway * 0.3, p0[1]);
+          ctx.quadraticCurveTo(p1[0] + sway * 0.3, p1[1], end[0] + sway * 0.3, end[1]);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      const branchAmt = progress(BRANCH_TIMES, t);
+      if (branchAmt > 0) {
+        FLOWERS.forEach(([x, y], idx) => {
+          const start = [KNOT[0] - 6 + 12 * ((idx * 0.618) % 1), KNOT[1]];
+          const ctrl = [236 + 0.22 * (x - BOUQUET_CENTER[0]), 428 + 0.12 * (y - BOUQUET_CENTER[1])];
+          const end = quadBezier(start, ctrl, [x, y], branchAmt);
+          ctx.save();
+          ctx.globalAlpha = 0.72 * branchAmt;
+          ctx.strokeStyle = "#5c3f3a";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(start[0] + sway * 0.5, start[1]);
+          ctx.quadraticCurveTo(ctrl[0] + sway * 0.5, ctrl[1], end[0] + sway * 0.5, end[1]);
+          ctx.stroke();
+          ctx.restore();
+        });
+      }
+
+      FLOWERS.forEach((spec, idx) => { if (spec[6] < 0) drawFlower(spec, t, idx); });
+
+      const leafAmt = progress(LEAF_TIMES, t);
+      if (leafAmt > 0) {
+        for (const [p0, p1, p2, w] of LEAVES) {
+          ctx.save();
+          ctx.globalAlpha = leafAmt;
+          ctx.strokeStyle = "#9c6c58";
+          ctx.lineWidth = w;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(p0[0] + sway * 0.8, p0[1]);
+          ctx.quadraticCurveTo(p1[0] + sway * 0.8, p1[1], p2[0] + sway * 0.8, p2[1]);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      FLOWERS.forEach((spec, idx) => { if (spec[6] >= 0) drawFlower(spec, t, idx); });
+
+      drawWrap(t);
+      drawBow(t);
+
+      const petalAmt = progress(PETAL_TIMES, t);
+      if (petalAmt > 0) {
+        for (const [pts, count, spread, span, alphaScale] of PETAL_PATHS) {
+          for (let k = 0; k < count; k++) {
+            const phase = (t * 0.14 + k / Math.max(1, count) + span[0]) % 1.0;
+            const [px, py] = catmullPoint(pts, phase);
+            const drift = spread * 0.25 * Math.sin(t * 2.2 + k * 1.7);
+            ctx.save();
+            ctx.globalAlpha = petalAmt * alphaScale * 0.85;
+            ctx.fillStyle = "#fad0ca";
+            ctx.translate(px + drift, py);
+            ctx.rotate(t * 1.8 + k);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 6.5, 3.6, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      }
+
+      for (const d of dust) {
+        const y = (d.y + t * (10 + d.r * 8)) % FRAME_HEIGHT;
+        const x = d.x + 4 * Math.sin(t * 1.3 + d.phase);
+        ctx.fillStyle = d.color;
+        ctx.beginPath();
+        ctx.arc(x, y, d.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    replayBtn.addEventListener("click", () => { startTime = performance.now(); });
+    asciiBtn.addEventListener("click", () => {
+      asciiOverlay = !asciiOverlay;
+      asciiBtn.textContent = `ASCII: ${asciiOverlay ? "Açık" : "Kapalı"}`;
+    });
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
