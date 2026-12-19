@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sanal Lale Buketi 🌷</title>
+  <meta property="og:title" content="Sanal Lale Buketi 🌷" />
+  <meta property="og:description" content="Sana özel kodlarla örülmüş sanal lale buketi." />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at center, #1a1215 0%, #090708 100%);
+      color: #f8b4c4;
+      font-family: "Courier New", Courier, monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 12px;
+    }
+    pre {
+      font-size: clamp(7px, 2.1vw, 15px);
+      line-height: 1.15;
+      letter-spacing: 0.5px;
+      user-select: none;
+      text-shadow: 0 0 8px rgba(255, 130, 170, 0.25);
+    }
+    #msg {
+      margin-top: 18px;
+      font-size: clamp(13px, 3.2vw, 18px);
+      color: #ffd1dc;
+      text-align: center;
+      min-height: 26px;
+      text-shadow: 0 0 12px rgba(255, 170, 195, 0.5);
+    }
+    .p { color: #ffb7c5; }
+    .P { color: #ff6987; }
+    .r { color: #d63d66; }
+    .R { color: #ff8fa8; }
+    .g { color: #2e8b57; }
+    .G { color: #5ec27a; }
+    .c { color: #9c7a5b; }
+    .C { color: #c7a27c; }
+    .k { color: #e8cfa8; }
+    .b { color: #b84d75; }
+    .B { color: #ff7aa2; }
+    .s { color: #ffd700; text-shadow: 0 0 6px #ffd700; }
+    .w { color: #ffffff; text-shadow: 0 0 10px #ffffff; }
+  </style>
+</head>
+<body>
+  <pre id="bouquet"></pre>
+  <div id="msg"></div>
+
+  <script>
+    const BOUQUET = [
+      "              *        pPPp          *                ",
+      "        pPPp          PrrrP      pPPp                 ",
+      "       PrrrP   pPPp  PrrRrrP    PrrrP     *           ",
+      "      PrrRrrP PrrrP  PrrRrrP   PrrRrrP                ",
+      "   *  PrrRrrPPrrRrrP  PrrrP    PrrRrrP  pPPp          ",
+      "       PrrrP PrrRrrP   pPp  *   PrrrP  PrrrP          ",
+      "        pPp   PrrrP     g        pPp  PrrRrrP   *     ",
+      "         g     pPp     GgG        g   PrrRrrP         ",
+      "        GgG     g    g GgG g     GgG   PrrrP          ",
+      "    cc   g     GgG   Gg G gG  g   g     pPp   cc      ",
+      "   cCCc  GgG    g     G g G  GgG GgG     g   cCCc     ",
+      "  cCCCCc  g    GgG    g G g   g   g     GgG cCCCCc    ",
+      "  cCCCCkc  g    g     g G g   g   g    g   ckCCCCc    ",
+      "   cCCCkkc  g   g     g g g   g   g   g   ckkCCCc     ",
+      "    cCCCkkc  g  g     g g g   g   g  g   ckkCCCc      ",
+      "     cCCCkkc  g g     g g g   g   g g   ckkCCCc       ",
+      "      cCCCCkkc  g     g g g   g   g    ckkCCCCc       ",
+      "       cCCCCkkc       g g g   g       ckkCCCCc        ",
+      "        cCCCCCkkc     g g g         ckkCCCCCc         ",
+      "         cCCCCCCkkc                 ckkCCCCCc         ",
+      "          cCCCCCCkkc       *       ckkCCCCCc          ",
+      "           cCCCCCCkkc             ckkCCCCCc           ",
+      "            cCCCCCbBBb           bBBbCCCCCc           ",
+      "             cCCCbBBBBBb       bBBBBBbCCCc            ",
+      "              cCbBBBBBbbBBBBBBBbbBBBBBbCc             ",
+      "               cbBBBBb  bBBBBBb  bBBBBbc              ",
+      "                cbBBb   bBBBBBb   bBBbc               ",
+      "                 ckc   bBBb bBBb   ckc                ",
+      "                cCCCc bBBb   bBBb cCCCc               ",
+      "               cCCCCcbBBb     bBBbcCCCCc              ",
+      "              cCCCCCbBBb       bBBbCCCCCc             ",
+      "              cCCCCbBBb         bBBbCCCCc             ",
+      "               cCCCbBb           bBbCCCc              ",
+      "                cCCcc             ccCCc               "
+    ];
+
+    const CHARS = {
+      p: [".", ":", "*"],
+      P: ["@", "#", "%", "0"],
+      r: ["#", "X", "W", "M"],
+      R: ["$", "&", "@", "*"],
+      g: ["|", "/", "\\", ";"],
+      G: ["I", "i", ":", ";"],
+      c: [".", "-", "~", "+"],
+      C: ["=", ":", "+", "x"],
+      k: ["#", "=", "*", "o"],
+      b: [":", ";", "v", "^"],
+      B: ["@", "%", "#", "="]
+    };
+
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const pre = document.getElementById("bouquet");
+    const msgEl = document.getElementById("msg");
+    const message = "Sana özel sanal lale buketi! Hiç solmasın... 🌷";
+
+    function renderLine(line, twinkle = false) {
+      let out = "";
+      for (const ch of line) {
+        if (ch === " ") {
+          out += " ";
+        } else if (ch === "*") {
+          if (twinkle && Math.random() > 0.45) {
+            out += `<span class="w">✦</span>`;
+          } else {
+            out += `<span class="s">*</span>`;
+          }
+        } else if (CHARS[ch]) {
+          out += `<span class="${ch}">${pick(CHARS[ch])}</span>`;
+        } else {
+          out += ch;
+        }
+      }
+      return out;
+    }
+
+    function renderFrame(visibleFrom, twinkle = false) {
+      let html = "";
+      for (let i = 0; i < BOUQUET.length; i++) {
+        if (i < visibleFrom) {
+          html += "\n";
+        } else {
+          html += renderLine(BOUQUET[i], twinkle) + "\n";
+        }
+      }
+      pre.innerHTML = html;
+    }
+
+    function typeMessage(index = 0) {
+      if (index <= message.length) {
+        msgEl.textContent = message.slice(0, index);
+        setTimeout(() => typeMessage(index + 1), 45);
+      }
+    }
+
+    let step = BOUQUET.length;
+    function reveal() {
+      renderFrame(step, false);
+      if (step > 0) {
+        step--;
+        setTimeout(reveal, 55);
+      } else {
+        typeMessage();
+        setInterval(() => renderFrame(0, true), 260);
+      }
+    }
+
+    reveal();
+  </script>
+</body>
+</html>
