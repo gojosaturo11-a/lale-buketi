@@ -4,165 +4,214 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sanal Lale Buketi 🌷</title>
-  <meta property="og:title" content="Sanal Lale Buketi 🌷" />
-  <meta property="og:description" content="Sana özel kodlarla örülmüş sanal lale buketi." />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: radial-gradient(circle at center, #1a1215 0%, #090708 100%);
-      color: #f8b4c4;
-      font-family: "Courier New", Courier, monospace;
+      background: radial-gradient(circle at 50% 35%, #23171b 0%, #0b0809 75%);
       min-height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 16px;
+      padding: 16px;
       overflow: hidden;
-      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
-    pre {
-      font-size: clamp(7px, 2.1vw, 15px);
-      line-height: 1.15;
-      letter-spacing: 0.5px;
-      user-select: none;
-      text-shadow: 0 0 8px rgba(255, 130, 170, 0.25);
+    canvas {
+      width: min(92vw, 440px);
+      height: auto;
+      aspect-ratio: 48 / 60;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      filter: drop-shadow(0 18px 36px rgba(0, 0, 0, 0.65));
     }
     #msg {
-      margin-top: 18px;
-      font-size: clamp(13px, 3.2vw, 18px);
-      color: #ffd1dc;
+      color: #ffd6e0;
+      font-size: clamp(13px, 3.6vw, 17px);
       text-align: center;
-      min-height: 26px;
-      text-shadow: 0 0 12px rgba(255, 170, 195, 0.5);
+      min-height: 24px;
+      text-shadow: 0 0 12px rgba(255, 135, 170, 0.45);
     }
-    .p { color: #ffb7c5; }
-    .P { color: #ff6987; }
-    .r { color: #d63d66; }
-    .R { color: #ff8fa8; }
-    .g { color: #2e8b57; }
-    .G { color: #5ec27a; }
-    .c { color: #9c7a5b; }
-    .C { color: #c7a27c; }
-    .k { color: #e8cfa8; }
-    .b { color: #b84d75; }
-    .B { color: #ff7aa2; }
-    .s { color: #ffd700; text-shadow: 0 0 6px #ffd700; }
-    .w { color: #ffffff; text-shadow: 0 0 10px #ffffff; }
   </style>
 </head>
 <body>
-  <pre id="bouquet"></pre>
+  <canvas id="scene" width="48" height="60"></canvas>
   <div id="msg"></div>
 
   <script>
-    const BOUQUET = [
-      "              *        pPPp          *                ",
-      "        pPPp          PrrrP      pPPp                 ",
-      "       PrrrP   pPPp  PrrRrrP    PrrrP     *           ",
-      "      PrrRrrP PrrrP  PrrRrrP   PrrRrrP                ",
-      "   *  PrrRrrPPrrRrrP  PrrrP    PrrRrrP  pPPp          ",
-      "       PrrrP PrrRrrP   pPp  *   PrrrP  PrrrP          ",
-      "        pPp   PrrrP     g        pPp  PrrRrrP   *     ",
-      "         g     pPp     GgG        g   PrrRrrP         ",
-      "        GgG     g    g GgG g     GgG   PrrrP          ",
-      "    cc   g     GgG   Gg G gG  g   g     pPp   cc      ",
-      "   cCCc  GgG    g     G g G  GgG GgG     g   cCCc     ",
-      "  cCCCCc  g    GgG    g G g   g   g     GgG cCCCCc    ",
-      "  cCCCCkc  g    g     g G g   g   g    g   ckCCCCc    ",
-      "   cCCCkkc  g   g     g g g   g   g   g   ckkCCCc     ",
-      "    cCCCkkc  g  g     g g g   g   g  g   ckkCCCc      ",
-      "     cCCCkkc  g g     g g g   g   g g   ckkCCCc       ",
-      "      cCCCCkkc  g     g g g   g   g    ckkCCCCc       ",
-      "       cCCCCkkc       g g g   g       ckkCCCCc        ",
-      "        cCCCCCkkc     g g g         ckkCCCCCc         ",
-      "         cCCCCCCkkc                 ckkCCCCCc         ",
-      "          cCCCCCCkkc       *       ckkCCCCCc          ",
-      "           cCCCCCCkkc             ckkCCCCCc           ",
-      "            cCCCCCbBBb           bBBbCCCCCc           ",
-      "             cCCCbBBBBBb       bBBBBBbCCCc            ",
-      "              cCbBBBBBbbBBBBBBBbbBBBBBbCc             ",
-      "               cbBBBBb  bBBBBBb  bBBBBbc              ",
-      "                cbBBb   bBBBBBb   bBBbc               ",
-      "                 ckc   bBBb bBBb   ckc                ",
-      "                cCCCc bBBb   bBBb cCCCc               ",
-      "               cCCCCcbBBb     bBBbcCCCCc              ",
-      "              cCCCCCbBBb       bBBbCCCCCc             ",
-      "              cCCCCbBBb         bBBbCCCCc             ",
-      "               cCCCbBb           bBbCCCc              ",
-      "                cCCcc             ccCCc               "
-    ];
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+    const msgEl = document.getElementById("msg");
 
-    const CHARS = {
-      p: [".", ":", "*"],
-      P: ["@", "#", "%", "0"],
-      r: ["#", "X", "W", "M"],
-      R: ["$", "&", "@", "*"],
-      g: ["|", "/", "\\", ";"],
-      G: ["I", "i", ":", ";"],
-      c: [".", "-", "~", "+"],
-      C: ["=", ":", "+", "x"],
-      k: ["#", "=", "*", "o"],
-      b: [":", ";", "v", "^"],
-      B: ["@", "%", "#", "="]
+    // 48x60 piksel ızgara (0 = boş, harf = palet rengi)
+    const PALETTE = {
+      ".": null,
+      "k": "#3b1c26", // koyu kontur
+      "r": "#c92a5d", // lale koyu kırmızı/pembe
+      "m": "#f04e82", // lale orta pembe
+      "l": "#ff8fb1", // lale açık parlak
+      "w": "#ffd6e4", // lale vurgu
+      "g": "#1f5c3a", // sap/yaprak koyu
+      "G": "#36945d", // sap/yaprak açık
+      "c": "#8f6b47", // kağıt gölge
+      "C": "#c49a6c", // kağıt orta
+      "L": "#e8c89e", // kağıt açık
+      "b": "#9e2b58", // kurdele koyu
+      "B": "#eb5c8d", // kurdele açık
+      "Y": "#ffe066"  // yıldız
     };
 
-    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-    const pre = document.getElementById("bouquet");
-    const msgEl = document.getElementById("msg");
-    const message = "Sana özel sanal lale buketi! Hiç solmasın... 🌷";
+    const GRID = Array.from({ length: 60 }, () => Array(48).fill("."));
 
-    function renderLine(line, twinkle = false) {
-      let out = "";
-      for (const ch of line) {
-        if (ch === " ") {
-          out += " ";
-        } else if (ch === "*") {
-          if (twinkle && Math.random() > 0.45) {
-            out += `<span class="w">✦</span>`;
-          } else {
-            out += `<span class="s">*</span>`;
+    function px(x, y, c) {
+      if (x >= 0 && x < 48 && y >= 0 && y < 60) GRID[y][x] = c;
+    }
+
+    function fillRect(x0, y0, w, h, c) {
+      for (let y = y0; y < y0 + h; y++) {
+        for (let x = x0; x < x0 + w; x++) px(x, y, c);
+      }
+    }
+
+    function drawTulip(cx, cy, tilt = 0) {
+      // Kase gövde
+      for (let dy = -6; dy <= 4; dy++) {
+        const half = dy < -2 ? 4 + (dy + 6) : dy < 2 ? 5 : 5 - (dy - 2);
+        for (let dx = -half; dx <= half; dx++) {
+          const x = cx + dx + Math.round((dy / 6) * tilt);
+          const y = cy + dy;
+          let color = "m";
+          if (Math.abs(dx) === half || dy === 4) color = "k";
+          else if (dx < -1 && dy < 1) color = "l";
+          else if (dx === -2 && dy === -3) color = "w";
+          else if (dx > 2) color = "r";
+          px(x, y, color);
+        }
+      }
+      // Taç yaprak dişleri
+      const tips = [-4, -1, 2, 4];
+      for (const t of tips) {
+        const x = cx + t + tilt;
+        px(x, cy - 7, "k");
+        px(x, cy - 6, "l");
+      }
+      px(cx + tilt, cy - 5, "w");
+    }
+
+    // Saplar
+    const stems = [13, 19, 24, 29, 35];
+    for (const sx of stems) {
+      for (let y = 16; y <= 46; y++) {
+        const curve = Math.round(((24 - sx) * (46 - y)) / 120);
+        px(sx + curve - 1, y, "g");
+        px(sx + curve, y, "G");
+        px(sx + curve + 1, y, "g");
+      }
+    }
+
+    // Yapraklar
+    for (let i = 0; i < 9; i++) {
+      px(11 - i, 27 + Math.floor(i * 0.5), "g");
+      px(11 - i, 26 + Math.floor(i * 0.5), "G");
+      px(36 + i, 27 + Math.floor(i * 0.5), "g");
+      px(36 + i, 26 + Math.floor(i * 0.5), "G");
+    }
+
+    // Arka ve ön laleler (buket hissi)
+    drawTulip(16, 17, -1);
+    drawTulip(32, 17, 1);
+    drawTulip(24, 13, 0);
+    drawTulip(11, 22, -2);
+    drawTulip(37, 22, 2);
+    drawTulip(20, 21, -1);
+    drawTulip(28, 21, 1);
+    drawTulip(24, 24, 0);
+
+    // Kraft buket kağıdı (ters üçgen)
+    for (let y = 26; y <= 52; y++) {
+      const t = (y - 26) / 26;
+      const halfW = Math.round(20 - t * 13);
+      for (let x = 24 - halfW; x <= 24 + halfW; x++) {
+        const edge = Math.abs(x - 24) >= halfW - 1 || y === 52;
+        let col = "C";
+        if (edge) col = "k";
+        else if (x < 24 - halfW * 0.45) col = "L";
+        else if (x > 24 + halfW * 0.45) col = "c";
+        px(x, y, col);
+      }
+    }
+
+    // Kurdele fiyonk
+    fillRect(15, 39, 8, 5, "B");
+    fillRect(25, 39, 8, 5, "B");
+    fillRect(22, 40, 4, 4, "b");
+    for (let i = 0; i < 8; i++) {
+      px(21 - Math.floor(i * 0.4), 44 + i, "b");
+      px(22 - Math.floor(i * 0.4), 44 + i, "B");
+      px(26 + Math.floor(i * 0.4), 44 + i, "b");
+      px(27 + Math.floor(i * 0.4), 44 + i, "B");
+    }
+
+    // Yıldız koordinatları
+    const stars = [
+      [6, 8], [41, 9], [8, 16], [42, 19], [5, 36], [43, 34], [24, 4]
+    ];
+
+    let revealRow = 59;
+    let tick = 0;
+
+    function drawFrame() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let y = revealRow; y < 60; y++) {
+        for (let x = 0; x < 48; x++) {
+          const color = PALETTE[GRID[y][x]];
+          if (color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(x, y, 1, 1);
           }
-        } else if (CHARS[ch]) {
-          out += `<span class="${ch}">${pick(CHARS[ch])}</span>`;
-        } else {
-          out += ch;
         }
       }
-      return out;
-    }
 
-    function renderFrame(visibleFrom, twinkle = false) {
-      let html = "";
-      for (let i = 0; i < BOUQUET.length; i++) {
-        if (i < visibleFrom) {
-          html += "\n";
-        } else {
-          html += renderLine(BOUQUET[i], twinkle) + "\n";
+      // Parlayan yıldızlar
+      stars.forEach(([sx, sy], i) => {
+        if ((tick + i * 3) % 10 < 6) {
+          ctx.fillStyle = (tick + i) % 4 === 0 ? "#ffffff" : "#ffe066";
+          ctx.fillRect(sx, sy, 1, 1);
+          if (revealRow < 25) {
+            ctx.fillRect(sx - 1, sy, 1, 1);
+            ctx.fillRect(sx + 1, sy, 1, 1);
+            ctx.fillRect(sx, sy - 1, 1, 1);
+            ctx.fillRect(sx, sy + 1, 1, 1);
+          }
         }
-      }
-      pre.innerHTML = html;
+      });
     }
 
-    function typeMessage(index = 0) {
-      if (index <= message.length) {
-        msgEl.textContent = message.slice(0, index);
-        setTimeout(() => typeMessage(index + 1), 45);
-      }
-    }
+    const message = "Sana özel piksel lale buketi! Hiç solmasın 🌷";
+    let msgIdx = 0;
 
-    let step = BOUQUET.length;
-    function reveal() {
-      renderFrame(step, false);
-      if (step > 0) {
-        step--;
-        setTimeout(reveal, 55);
-      } else {
-        typeMessage();
-        setInterval(() => renderFrame(0, true), 260);
+    function typeMsg() {
+      if (msgIdx <= message.length) {
+        msgEl.textContent = message.slice(0, msgIdx++);
+        setTimeout(typeMsg, 45);
       }
     }
 
-    reveal();
+    const revealTimer = setInterval(() => {
+      drawFrame();
+      revealRow -= 2;
+      if (revealRow <= 0) {
+        revealRow = 0;
+        clearInterval(revealTimer);
+        typeMsg();
+        setInterval(() => {
+          tick++;
+          drawFrame();
+        }, 180);
+      }
+    }, 35);
   </script>
 </body>
 </html>
