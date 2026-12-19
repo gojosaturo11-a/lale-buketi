@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sanal Lale Buketi 🌷</title>
+  <title>Sanal Lale Buketi</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: radial-gradient(circle at 50% 40%, #1c1316 0%, #070506 85%);
+      background: #070506;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
@@ -16,328 +16,252 @@
       gap: 14px;
       padding: 12px;
       overflow: hidden;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     canvas {
-      width: min(94vw, 520px);
+      width: min(94vw, 480px);
       height: auto;
       aspect-ratio: 4 / 5;
-      border-radius: 16px;
-      background: #090708;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 160, 190, 0.12);
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      background: #070506;
+      border-radius: 14px;
     }
     #msg {
       color: #ffd6e0;
-      font-size: clamp(12px, 3.2vw, 16px);
+      font-size: clamp(13px, 3.4vw, 17px);
       text-align: center;
-      min-height: 22px;
-      letter-spacing: 0.4px;
-      text-shadow: 0 0 12px rgba(255, 120, 165, 0.5);
-    }
-    .code-tag {
-      color: #8a737a;
-      font-size: 11px;
-      letter-spacing: 0.5px;
+      min-height: 24px;
+      letter-spacing: 0.3px;
     }
   </style>
 </head>
 <body>
-  <canvas id="out" width="760" height="950"></canvas>
+  <canvas id="c" width="120" height="150"></canvas>
   <div id="msg"></div>
-  <div class="code-tag">// tulip_bouquet.js — rendered as code pixels</div>
 
   <script>
-    const out = document.getElementById("out");
-    const ctx = out.getContext("2d");
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
     const msgEl = document.getElementById("msg");
 
-    const W = out.width;
-    const H = out.height;
+    const W = canvas.width;
+    const H = canvas.height;
+    const CX = W / 2;
 
-    // 1. Aşama: Gerçekçi buketi gizli bir canvas'a çiz (kaynak görüntü)
+    // 1. Kaynak buket (düz, net renkler)
     const src = document.createElement("canvas");
     src.width = W;
     src.height = H;
-    const sctx = src.getContext("2d");
-    const CX = W / 2;
+    const s = src.getContext("2d");
 
-    function drawStem(x0, y0, cx, cy, x1, y1, width) {
-      const g = sctx.createLinearGradient(x0, y0, x1, y1);
-      g.addColorStop(0, "#2f7a44");
-      g.addColorStop(1, "#184225");
-      sctx.strokeStyle = g;
-      sctx.lineWidth = width;
-      sctx.lineCap = "round";
-      sctx.beginPath();
-      sctx.moveTo(x0, y0);
-      sctx.quadraticCurveTo(cx, cy, x1, y1);
-      sctx.stroke();
+    function stem(x0, y0, cx, cy, x1, y1, w, col) {
+      s.strokeStyle = col;
+      s.lineWidth = w;
+      s.lineCap = "round";
+      s.beginPath();
+      s.moveTo(x0, y0);
+      s.quadraticCurveTo(cx, cy, x1, y1);
+      s.stroke();
     }
 
-    function drawLeaf(x, y, angle, len, wid) {
-      sctx.save();
-      sctx.translate(x, y);
-      sctx.rotate(angle);
-      const g = sctx.createLinearGradient(0, 0, len, 0);
-      g.addColorStop(0, "#1c4d2b");
-      g.addColorStop(0.55, "#3f9454");
-      g.addColorStop(1, "#7fd18b");
-      sctx.fillStyle = g;
-      sctx.beginPath();
-      sctx.moveTo(0, 0);
-      sctx.bezierCurveTo(len * 0.35, -wid, len * 0.8, -wid * 0.7, len, 0);
-      sctx.bezierCurveTo(len * 0.8, wid * 0.7, len * 0.35, wid, 0, 0);
-      sctx.fill();
-      sctx.restore();
+    function leaf(x, y, ang, len, wid, col) {
+      s.save();
+      s.translate(x, y);
+      s.rotate(ang);
+      s.fillStyle = col;
+      s.beginPath();
+      s.moveTo(0, 0);
+      s.bezierCurveTo(len * 0.35, -wid, len * 0.8, -wid * 0.7, len, 0);
+      s.bezierCurveTo(len * 0.8, wid * 0.7, len * 0.35, wid, 0, 0);
+      s.fill();
+      s.restore();
     }
 
-    function drawTulip(x, y, scale, rot, pal) {
-      sctx.save();
-      sctx.translate(x, y);
-      sctx.rotate(rot);
-      sctx.scale(scale, scale);
+    function tulip(x, y, sc, rot, pal) {
+      s.save();
+      s.translate(x, y);
+      s.rotate(rot);
+      s.scale(sc, sc);
 
-      // Arka yapraklar
-      sctx.fillStyle = pal.dark;
-      sctx.beginPath();
-      sctx.moveTo(-58, 22);
-      sctx.quadraticCurveTo(-72, -84, -26, -106);
-      sctx.quadraticCurveTo(0, -68, 26, -106);
-      sctx.quadraticCurveTo(72, -84, 58, 22);
-      sctx.quadraticCurveTo(0, 74, -58, 22);
-      sctx.fill();
+      s.fillStyle = pal.dark;
+      s.beginPath();
+      s.moveTo(-9, 3);
+      s.quadraticCurveTo(-11, -13, -4, -16);
+      s.quadraticCurveTo(0, -10, 4, -16);
+      s.quadraticCurveTo(11, -13, 9, 3);
+      s.quadraticCurveTo(0, 11, -9, 3);
+      s.fill();
 
-      // Sol yaprak
-      const lg = sctx.createLinearGradient(-74, -90, 12, 68);
-      lg.addColorStop(0, pal.light);
-      lg.addColorStop(0.6, pal.mid);
-      lg.addColorStop(1, pal.dark);
-      sctx.fillStyle = lg;
-      sctx.beginPath();
-      sctx.moveTo(0, 68);
-      sctx.bezierCurveTo(-84, 52, -96, -54, -44, -108);
-      sctx.bezierCurveTo(-6, -74, 12, -16, 0, 68);
-      sctx.fill();
+      s.fillStyle = pal.mid;
+      s.beginPath();
+      s.moveTo(0, 10);
+      s.bezierCurveTo(-13, 8, -15, -8, -7, -16);
+      s.bezierCurveTo(-1, -11, 2, -2, 0, 10);
+      s.fill();
 
-      // Sağ yaprak
-      const rg = sctx.createLinearGradient(74, -90, -12, 68);
-      rg.addColorStop(0, pal.hi);
-      rg.addColorStop(0.5, pal.mid);
-      rg.addColorStop(1, pal.dark);
-      sctx.fillStyle = rg;
-      sctx.beginPath();
-      sctx.moveTo(0, 68);
-      sctx.bezierCurveTo(84, 52, 96, -54, 44, -108);
-      sctx.bezierCurveTo(6, -74, -12, -16, 0, 68);
-      sctx.fill();
+      s.fillStyle = pal.light;
+      s.beginPath();
+      s.moveTo(0, 10);
+      s.bezierCurveTo(13, 8, 15, -8, 7, -16);
+      s.bezierCurveTo(1, -11, -2, -2, 0, 10);
+      s.fill();
 
-      // Ön merkez yaprak
-      const fg = sctx.createLinearGradient(0, -90, 0, 72);
-      fg.addColorStop(0, pal.hi);
-      fg.addColorStop(0.45, pal.light);
-      fg.addColorStop(1, pal.mid);
-      sctx.fillStyle = fg;
-      sctx.beginPath();
-      sctx.moveTo(0, 72);
-      sctx.bezierCurveTo(-56, 48, -56, -42, 0, -92);
-      sctx.bezierCurveTo(56, -42, 56, 48, 0, 72);
-      sctx.fill();
+      s.fillStyle = pal.hi;
+      s.beginPath();
+      s.moveTo(0, 11);
+      s.bezierCurveTo(-8, 7, -8, -6, 0, -14);
+      s.bezierCurveTo(8, -6, 8, 7, 0, 11);
+      s.fill();
 
-      sctx.restore();
+      s.restore();
     }
 
-    function drawSourceBouquet() {
-      sctx.fillStyle = "#000000";
-      sctx.fillRect(0, 0, W, H);
+    const pals = [
+      { dark: "#8f143e", mid: "#d82c64", light: "#f46493", hi: "#ffb3cc" },
+      { dark: "#7d122c", mid: "#c72244", light: "#eb5574", hi: "#ffa8ba" },
+      { dark: "#994112", mid: "#dc711e", light: "#f79f48", hi: "#ffd494" }
+    ];
 
-      const pals = [
-        { dark: "#9c1944", mid: "#e3396e", light: "#ff7aa6", hi: "#ffd1e1" },
-        { dark: "#8c1532", mid: "#d4284a", light: "#fa6180", hi: "#ffb8c7" },
-        { dark: "#a84c14", mid: "#e87a24", light: "#ffad52", hi: "#ffe3a8" }
-      ];
+    const tulips = [
+      { x: 36, y: 49, sc: 0.98, r: -0.24, p: pals[1] },
+      { x: 84, y: 49, sc: 0.98, r: 0.24,  p: pals[2] },
+      { x: 60, y: 37, sc: 1.08, r: 0,     p: pals[0] },
+      { x: 26, y: 62, sc: 0.94, r: -0.36, p: pals[0] },
+      { x: 94, y: 62, sc: 0.94, r: 0.36,  p: pals[0] },
+      { x: 46, y: 59, sc: 1.02, r: -0.14, p: pals[2] },
+      { x: 74, y: 59, sc: 1.02, r: 0.14,  p: pals[1] },
+      { x: 60, y: 66, sc: 1.12, r: 0,     p: pals[0] }
+    ];
 
-      const tulips = [
-        { x: 230, y: 315, s: 0.96, r: -0.25, p: pals[1] },
-        { x: 530, y: 315, s: 0.96, r: 0.25,  p: pals[2] },
-        { x: 380, y: 240, s: 1.08, r: 0.0,   p: pals[0] },
-        { x: 170, y: 395, s: 0.92, r: -0.38, p: pals[0] },
-        { x: 590, y: 395, s: 0.92, r: 0.38,  p: pals[0] },
-        { x: 295, y: 380, s: 1.02, r: -0.14, p: pals[2] },
-        { x: 465, y: 380, s: 1.02, r: 0.14,  p: pals[1] },
-        { x: 380, y: 425, s: 1.12, r: 0.0,   p: pals[0] }
-      ];
-
-      for (const t of tulips) {
-        drawStem(t.x, t.y + 30, CX + (t.x - CX) * 0.5, 560, CX + (t.x - CX) * 0.12, 740, 14);
-      }
-
-      drawLeaf(210, 490, -2.55, 160, 40);
-      drawLeaf(550, 490, -0.58, 160, 40);
-      drawLeaf(250, 545, -2.25, 130, 32);
-      drawLeaf(510, 545, -0.89, 130, 32);
-
-      for (const t of tulips) {
-        drawTulip(t.x, t.y, t.s, t.r, t.p);
-      }
-
-      // Arka kraft kağıdı
-      const bg = sctx.createLinearGradient(CX - 220, 380, CX + 220, 840);
-      bg.addColorStop(0, "#8f6a49");
-      bg.addColorStop(0.5, "#c49a6f");
-      bg.addColorStop(1, "#6b4c32");
-      sctx.fillStyle = bg;
-      sctx.beginPath();
-      sctx.moveTo(CX - 220, 395);
-      sctx.lineTo(CX + 220, 395);
-      sctx.lineTo(CX + 78, 830);
-      sctx.lineTo(CX - 78, 830);
-      sctx.closePath();
-      sctx.fill();
-
-      // Ön katlanan kraft kağıdı
-      const fg = sctx.createLinearGradient(CX - 205, 440, CX + 205, 845);
-      fg.addColorStop(0, "#ebd1ad");
-      fg.addColorStop(0.55, "#cfa67c");
-      fg.addColorStop(1, "#8c6645");
-      sctx.fillStyle = fg;
-      sctx.beginPath();
-      sctx.moveTo(CX - 208, 445);
-      sctx.quadraticCurveTo(CX, 550, CX + 208, 445);
-      sctx.lineTo(CX + 72, 835);
-      sctx.quadraticCurveTo(CX, 865, CX - 72, 835);
-      sctx.closePath();
-      sctx.fill();
-
-      // Kurdele
-      const rg = sctx.createLinearGradient(CX - 120, 620, CX + 120, 800);
-      rg.addColorStop(0, "#ff99bb");
-      rg.addColorStop(0.5, "#e34a7b");
-      rg.addColorStop(1, "#941d46");
-      sctx.fillStyle = rg;
-
-      sctx.beginPath();
-      sctx.moveTo(CX - 16, 635);
-      sctx.quadraticCurveTo(CX - 74, 715, CX - 116, 795);
-      sctx.lineTo(CX - 74, 788);
-      sctx.lineTo(CX - 52, 816);
-      sctx.quadraticCurveTo(CX - 24, 738, CX - 4, 645);
-      sctx.closePath();
-      sctx.fill();
-
-      sctx.beginPath();
-      sctx.moveTo(CX + 16, 635);
-      sctx.quadraticCurveTo(CX + 74, 715, CX + 116, 795);
-      sctx.lineTo(CX + 74, 788);
-      sctx.lineTo(CX + 52, 816);
-      sctx.quadraticCurveTo(CX + 24, 738, CX + 4, 645);
-      sctx.closePath();
-      sctx.fill();
-
-      const loop = (d) => {
-        sctx.beginPath();
-        sctx.moveTo(CX + d * 10, 635);
-        sctx.bezierCurveTo(CX + d * 122, 576, CX + d * 142, 696, CX + d * 14, 654);
-        sctx.closePath();
-        sctx.fill();
-      };
-      loop(-1);
-      loop(1);
-
-      sctx.fillStyle = "#b8295c";
-      sctx.beginPath();
-      sctx.roundRect(CX - 22, 616, 44, 42, 12);
-      sctx.fill();
+    // Saplar
+    for (const t of tulips) {
+      stem(t.x, t.y + 4, CX + (t.x - CX) * 0.45, 88, CX + (t.x - CX) * 0.12, 118, 2.5, "#2b7341");
     }
 
-    drawSourceBouquet();
+    // Yapraklar
+    leaf(33, 77, -2.55, 24, 6, "#34854d");
+    leaf(87, 77, -0.58, 24, 6, "#34854d");
+    leaf(40, 86, -2.25, 19, 5, "#256639");
+    leaf(80, 86, -0.89, 19, 5, "#256639");
 
-    // 2. Aşama: Kaynak görüntüyü kod piksellerine çevir
-    const CELL = 9; // Her kod pikselinin boyutu (küçültürsen daha keskin olur)
-    const COLS = Math.floor(W / CELL);
-    const ROWS = Math.floor(H / CELL);
-    const imgData = sctx.getImageData(0, 0, W, H).data;
+    // Çiçekler
+    for (const t of tulips) {
+      tulip(t.x, t.y, t.sc, t.r, t.p);
+    }
 
-    const CODE_CHARS = "01{}[]()<>=+-*/#@%&tulipbloom";
-    const cells = [];
+    // Buket kağıdı (arka + ön)
+    s.fillStyle = "#8c6747";
+    s.beginPath();
+    s.moveTo(25, 63);
+    s.lineTo(95, 63);
+    s.lineTo(72, 132);
+    s.lineTo(48, 132);
+    s.closePath();
+    s.fill();
 
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const px = c * CELL + Math.floor(CELL / 2);
-        const py = r * CELL + Math.floor(CELL / 2);
-        const idx = (py * W + px) * 4;
-        const R = imgData[idx];
-        const G = imgData[idx + 1];
-        const B = imgData[idx + 2];
-        const lum = (R * 0.299 + G * 0.587 + B * 0.114);
-        if (lum > 18) {
-          cells.push({
-            c, r,
-            x: c * CELL,
-            y: r * CELL,
-            color: `rgb(${R},${G},${B})`,
-            ch: CODE_CHARS[(r * COLS + c) % CODE_CHARS.length],
-            flicker: Math.random() * 100
-          });
+    s.fillStyle = "#cfa57b";
+    s.beginPath();
+    s.moveTo(27, 71);
+    s.quadraticCurveTo(60, 88, 93, 71);
+    s.lineTo(71, 133);
+    s.quadraticCurveTo(60, 138, 49, 133);
+    s.closePath();
+    s.fill();
+
+    // Kurdele
+    s.fillStyle = "#d93b6f";
+    s.beginPath();
+    s.moveTo(57, 101);
+    s.lineTo(41, 127);
+    s.lineTo(48, 126);
+    s.lineTo(52, 131);
+    s.lineTo(60, 105);
+    s.closePath();
+    s.fill();
+
+    s.beginPath();
+    s.moveTo(63, 101);
+    s.lineTo(79, 127);
+    s.lineTo(72, 126);
+    s.lineTo(68, 131);
+    s.lineTo(60, 105);
+    s.closePath();
+    s.fill();
+
+    s.fillStyle = "#f26b9a";
+    s.beginPath();
+    s.ellipse(49, 101, 11, 6, -0.25, 0, Math.PI * 2);
+    s.ellipse(71, 101, 11, 6, 0.25, 0, Math.PI * 2);
+    s.fill();
+
+    s.fillStyle = "#b52657";
+    s.fillRect(56, 97, 8, 8);
+
+    // 2. Piksel/nokta listesini çıkar (baştan sona sıralı)
+    const data = s.getImageData(0, 0, W, H).data;
+    const dots = [];
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4;
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        if (r + g + b > 24) {
+          dots.push({ x, y, col: `rgb(${r},${g},${b})` });
         }
       }
     }
 
-    // Parlayan kod kareleri (arka plan süsü)
-    const sparks = Array.from({ length: 28 }, () => ({
-      x: Math.floor(Math.random() * COLS) * CELL,
-      y: Math.floor(Math.random() * ROWS) * CELL,
-      phase: Math.random() * Math.PI * 2,
-      ch: Math.random() > 0.5 ? "✦" : "#"
-    }));
+    // Alttan yukarıya doğru çizim sırası
+    dots.sort((a, b) => (b.y - a.y) || (a.x - b.x));
 
-    let revealRow = ROWS;
+    // Az sayıda düz piksel yıldız
+    const stars = [
+      [14, 18], [105, 22], [18, 42], [103, 52], [60, 10], [16, 96], [104, 92]
+    ];
+
+    let count = 0;
+    const step = Math.max(18, Math.ceil(dots.length / 85));
     let tick = 0;
 
-    function render() {
-      ctx.fillStyle = "#090708";
+    function frame() {
+      ctx.fillStyle = "#070506";
       ctx.fillRect(0, 0, W, H);
-      ctx.font = `bold ${CELL + 1}px monospace`;
-      ctx.textBaseline = "top";
 
-      // Arka plandaki uçuşan kod parıltıları
-      for (const s of sparks) {
-        const a = 0.2 + 0.65 * Math.sin(tick * 0.12 + s.phase);
-        if (a > 0.25) {
-          ctx.fillStyle = `rgba(255, 195, 215, ${a.toFixed(2)})`;
-          ctx.fillText(s.ch, s.x, s.y);
+      const limit = Math.min(dots.length, count);
+      for (let i = 0; i < limit; i++) {
+        const d = dots[i];
+        ctx.fillStyle = d.col;
+        ctx.fillRect(d.x, d.y, 1, 1);
+      }
+
+      if (count < dots.length) {
+        count += step;
+        requestAnimationFrame(frame);
+      } else {
+        // Bittiğinde düz nokta yıldızlar hafif yanıp söner
+        for (let i = 0; i < stars.length; i++) {
+          const [sx, sy] = stars[i];
+          if ((tick + i * 5) % 24 < 14) {
+            ctx.fillStyle = "#ffe58f";
+            ctx.fillRect(sx, sy, 1, 1);
+          }
         }
+        tick++;
+        setTimeout(() => requestAnimationFrame(frame), 120);
       }
-
-      // Buket kod pikselleri
-      for (const cell of cells) {
-        if (cell.r < revealRow) continue;
-        // Hafif kod akışı efekti
-        const ch = (Math.floor(tick / 6 + cell.flicker) % 14 === 0)
-          ? CODE_CHARS[(cell.c + cell.r + Math.floor(tick / 3)) % CODE_CHARS.length]
-          : cell.ch;
-
-        ctx.fillStyle = cell.color;
-        ctx.fillText(ch, cell.x, cell.y);
-      }
-
-      if (revealRow > 0) {
-        revealRow -= 2;
-      }
-      tick++;
-      requestAnimationFrame(render);
     }
 
-    const message = "Sana özel kodlarla örülmüş lale buketi 🌷";
-    let mIdx = 0;
+    const message = "Sana özel lale buketi";
+    let m = 0;
     function typeMsg() {
-      if (mIdx <= message.length) {
-        msgEl.textContent = message.slice(0, mIdx++);
-        setTimeout(typeMsg, 45);
+      if (m <= message.length) {
+        msgEl.textContent = message.slice(0, m++);
+        setTimeout(typeMsg, 55);
       }
     }
 
-    setTimeout(typeMsg, 1100);
-    render();
+    setTimeout(typeMsg, 900);
+    frame();
   </script>
 </body>
 </html>
