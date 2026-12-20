@@ -13,23 +13,25 @@
     }
     .stage {
       position: relative; height: 100vh; height: 100dvh;
-      aspect-ratio: 413 / 734; max-width: 100vw; background: #000;
+      aspect-ratio: 413 / 734; max-width: 100vw;
+      background: radial-gradient(ellipse at 50% 42%, #2a1430 0%, #0e0711 55%, #000 100%);
       box-shadow: 0 0 80px rgba(226, 150, 160, 0.16);
     }
-    canvas { width: 100%; height: 100%; display: block; touch-action: manipulation; }
+    canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+    canvas:active { cursor: grabbing; }
     .hud {
       position: absolute; top: 18px; left: 20px; pointer-events: none;
       color: rgba(225, 225, 230, 0.9); font-size: 14px; font-weight: 700;
       letter-spacing: 0.4px; text-shadow: 0 0 10px rgba(255, 206, 196, 0.35);
     }
     .hud small { display: block; margin-top: 4px; font-size: 11px; font-weight: 400; opacity: 0.45; }
+    .sig { position: absolute; left: 20px; bottom: 18px; font-size: 11px; color: rgba(255, 206, 196, 0.5); pointer-events: none; }
     .controls { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 8px; opacity: 0.72; transition: opacity 0.2s; }
     .controls:hover, .controls:focus-within { opacity: 1; }
     button {
       background: rgba(20, 16, 28, 0.75); color: #e6dce8;
       border: 1px solid rgba(255, 206, 196, 0.25); border-radius: 6px;
-      padding: 6px 10px; font: inherit; font-size: 12px; cursor: pointer;
-      transition: border-color 0.2s;
+      padding: 6px 10px; font: inherit; font-size: 12px; cursor: pointer; transition: border-color 0.2s;
     }
     button:hover { border-color: rgba(255, 206, 196, 0.6); }
     button:focus-visible { outline: 2px solid #f2b8c6; outline-offset: 2px; }
@@ -37,447 +39,296 @@
 </head>
 <body>
   <div class="stage">
-    <canvas id="scene" width="413" height="734"></canvas>
-    <div class="hud">@gojo_wpp<small>dokun: yaprak savur</small></div>
+    <canvas id="gl"></canvas>
+    <div class="hud">@gojo_wpp<small>sürükle: döndür · dokun: yaprak savur</small></div>
+    <div class="sig">render(); // @gojo_wpp</div>
     <div class="controls">
       <button id="replayBtn" type="button">Baştan</button>
-      <button id="modeBtn" type="button">Mod: Karma</button>
+      <button id="spinBtn" type="button">Dönüş: Açık</button>
     </div>
   </div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script>
-    const W = 413, H = 734;
-    const KNOT = [265, 516], CENTER = [205, 335];
-    const FR = 30, BACK_DIM = 0.42;
-    const T_MOON = [0, 1.5], T_STEM = [0.1, 1.1], T_BRANCH = [0.8, 2.1], T_WRAP = [1.2, 2.5];
-    const T_LEAF = [2.0, 2.8], T_BLOOM = [1.4, 2.7], T_BOW = [2.5, 3.3], T_PETAL = [1.4, 2.4];
-    const MOON = [140, 262], MOON_R = 92, SWAY = 5.5;
+  (() => {
+    if (!window.THREE) { document.querySelector(".hud small").textContent = "three.js yüklenemedi (internet?)"; return; }
 
-    // [x, y, size, layer]
-    const FLOWERS = [
-      [222,285,.92,-1],[138,290,.84,-1],[204,328,.88,-1],[262,338,.92,-1],[292,380,.82,-1],[150,384,.86,-1],
-      [200,252,.94,0],[120,318,.96,0],[302,330,.86,0],[198,291,.92,0],[141,352,.92,0],[158,243,.98,0],
-      [119,271,1,0],[322,322,.74,0],[237,257,1,0],[310,357,.86,0],[108,369,.94,0],[274,299,1,0],
-      [272,383,.94,0],[170,350,.98,0],[163,305,1,0],[235,314,1.04,0],[222,357,1,0],
-      [89,411,.9,1],[180,414,.96,1],[127,412,.96,1],
-    ];
-    const LEAVES = [
-      [[104,300],[84,290],[54,291],5.4],[[104,298],[86,282],[67,285],4.4],[[106,300],[84,304],[76,331],5],
-      [[160,285],[150,268],[133,264],5],[[258,290],[268,272],[262,250],5.4],[[178,275],[166,268],[160,255],4],
-      [[292,318],[302,304],[318,301],4.2],[[206,396],[196,380],[203,360],6],[[250,400],[246,372],[256,340],6],
-    ];
-    const STEMS = [
-      [[262,515],[279,590],[281,679],2.6],[[264,515],[286,566],[312,629],2.2],[[267,515],[282,560],[300,611],1.9],
-      [[261,515],[272,565],[290,640],1.8],[[268,515],[276,540],[292,588],1.6],
-    ];
-    const BOW_LOOPS = [
-      [[[0,0],[14,-11],[34,-11],[50,-3],[43,7],[22,5],[0,2]], 7],
-      [[[0,0],[-14,-8],[-32,3],[-43,19],[-33,25],[-16,13],[0,3]], 6.6],
-    ];
-    const BOW_TAILS = [
-      [[[0,2],[-12,18],[-30,34],[-27,58],[-37,84]], 5.4],
-      [[[0,3],[-5,26],[3,52],[-4,78],[2,103]], 5],
-      [[[2,2],[20,14],[42,24],[45,46],[59,78]], 5.2],
-    ];
-    const PETAL_PATHS = [
-      [[[436,190],[386,300],[384,440],[322,560],[236,668],[170,790]], 4, 27, 0.2, 1],
-      [[[92,408],[64,470],[46,560],[34,630],[2,700],[-40,760]], 3, 21, 0.6, 0.62],
-      [[[318,322],[352,319],[372,380],[366,470],[396,560],[440,640]], 2, 20, 0.3, 0.85],
-    ];
-    const CRATERS = [[-30,-20,14],[25,10,20],[-5,38,10],[40,-35,9],[-48,22,8]];
-    const DUST_COLORS = ["rgba(255,209,220,.8)", "rgba(255,240,245,.75)", "rgba(255,206,160,.7)"];
-    const CODE = "桜花月さくらsakura01<>{}/;";
-    const LOG = [
-      [0,"moon.rise()"],[0.1,"stems.grow(5)"],[0.8,"branches.spread(26)"],[1.2,"wrap.fold()"],
-      [1.4,"bloom(sakura x 26)"],[2.4,"petals.fall()"],[2.5,"ribbon.tie()"],[4.4,"render(); // @gojo_wpp"],
-    ];
-    const MODES = [
-      { n: "Karma", p: 0.5, g: 1 },
-      { n: "ASCII", p: 0, g: 1 },
-      { n: "Boyalı", p: 1, g: 0 },
-    ];
-
-    const canvas = document.getElementById("scene");
-    const main = canvas.getContext("2d");
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-    canvas.width = W * dpr; canvas.height = H * dpr;
-    // sahne önce görünmeyen bir tuvale çizilir, sonra boya ve/veya harf olarak ekrana basılır
-    const sc = document.createElement("canvas");
-    sc.width = W * dpr; sc.height = H * dpr;
-    const ctx = sc.getContext("2d");
-
-    const CW = 5, CH = 8.5, COLS = Math.ceil(W / CW), ROWS = Math.ceil(H / CH);
-    const mini = document.createElement("canvas");
-    mini.width = COLS; mini.height = ROWS;
-    const mc = mini.getContext("2d", { willReadFrequently: true });
-    mc.imageSmoothingQuality = "high";
-    const RAMP = " .:-=+*#%@";
+    const stage = document.querySelector(".stage"), cv = document.getElementById("gl");
+    const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setClearColor(0x000000, 0);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(38, 413 / 734, 0.1, 60);
+    camera.position.set(0, 0.5, 9.2); camera.lookAt(0, 0.35, 0);
+    function resize() {
+      const w = stage.clientWidth, h = stage.clientHeight;
+      renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    }
+    addEventListener("resize", resize); resize();
 
     const reduced = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const M = reduced ? 0.15 : 1;
-    let mode = 0, startTime = performance.now() - (reduced ? 9000 : 0), lastNow = performance.now();
-    let tilt = 0, tiltTarget = 0;
-    const bursts = [];
+    let autoSpeed = reduced ? 0.05 : 0.35;
 
-    const clamp01 = x => Math.max(0, Math.min(1, x));
-    const progress = (r, t) => clamp01((t - r[0]) / (r[1] - r[0]));
-    const E = {
-      out: x => 1 - Math.pow(1 - x, 3),
-      back: x => { const c = 1.70158, d = c + 1; return 1 + d * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); },
-    };
-    const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(",");
-    const windAt = e => (Math.sin(e * 1.15) + 0.35 * Math.sin(e * 2.9 + 1.3)) * 0.8;
-    const swayRaw = e => (SWAY * windAt(e) + tilt * 5) * M;
-    const swayAt = e => swayRaw(e) * progress(T_BRANCH, e);
+    const R = (() => { let a = 7; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })();
+    const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+    const eo = x => 1 - Math.pow(1 - x, 3);
+    const eb = x => { const c = 1.70158, d = c + 1; return 1 + d * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+    const lc = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 
-    function mulberry32(seed) {
-      let a = seed >>> 0;
-      return () => {
-        a |= 0; a = (a + 0x6D2B79F5) | 0;
-        let t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-      };
+    // ---------- geometri yardımcıları ----------
+    const B = () => ({ p: [], c: [], i: [], n: 0 });
+    const V = (b, x, y, z, c) => { b.p.push(x, y, z); b.c.push(c[0], c[1], c[2]); return b.n++; };
+    function G(b) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(b.p, 3));
+      g.setAttribute("color", new THREE.Float32BufferAttribute(b.c, 3));
+      g.setIndex(b.i); g.computeVertexNormals(); return g;
     }
-    const rng = mulberry32(23);
-    const dust = Array.from({ length: 240 }, () => ({
-      x: rng() * W, y: rng() * H, r: 0.45 + rng() * 1.25,
-      color: DUST_COLORS[Math.floor(rng() * 3)], phase: rng() * 6.28,
-    }));
-    const stars = Array.from({ length: 80 }, () => ({ x: rng() * W, y: rng() * H * 0.8, r: 0.4 + rng() * 0.9, phase: rng() * 6.28 }));
-    const TONES = FLOWERS.map((_, i) => {
-      const k = ((i * 37) % 100) / 100;
-      return { c0: mix([148,88,100],[176,98,122],k), c1: mix([218,160,164],[238,176,192],k), c2: mix([250,208,202],[255,234,238],k) };
-    });
-    const bg = main.createRadialGradient(206, 330, 0, 206, 330, 480);
-    bg.addColorStop(0, "#1c1020"); bg.addColorStop(0.55, "#0b060d"); bg.addColorStop(1, "#000");
-
-    function quad(p0, p1, p2, t) {
-      const u = 1 - t;
-      return [u*u*p0[0] + 2*u*t*p1[0] + t*t*p2[0], u*u*p0[1] + 2*u*t*p1[1] + t*t*p2[1]];
-    }
-    function catmull(pts, t) {
-      const n = pts.length - 1, x = clamp01(t) * n, i = Math.min(Math.floor(x), n - 1), f = x - i;
-      const p0 = pts[Math.max(0, i-1)], p1 = pts[i], p2 = pts[Math.min(n, i+1)], p3 = pts[Math.min(n, i+2)];
-      const f2 = f*f, f3 = f2*f;
-      const c = k => 0.5 * (2*p1[k] + (-p0[k]+p2[k])*f + (2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*f2 + (-p0[k]+3*p1[k]-3*p2[k]+p3[k])*f3);
-      return [c(0), c(1)];
-    }
-    function drawCurve(pts, w, color) {
-      ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.lineJoin = "round";
-      ctx.beginPath();
-      for (let i = 0; i <= 36; i++) { const [x, y] = catmull(pts, i / 36); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-      ctx.stroke();
-    }
-    function growCurve(p0, p1, p2, amt, sway, color, w, alpha) {
-      ctx.save();
-      ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = "round";
-      ctx.beginPath();
-      for (let i = 0; i <= 20; i++) {
-        const u = amt * i / 20, q = quad(p0, p1, p2, u), x = q[0] + sway * Math.pow(u, 1.4);
-        i ? ctx.lineTo(x, q[1]) : ctx.moveTo(x, q[1]);
-      }
-      ctx.stroke();
-      ctx.restore();
-    }
-    function drawLeaf(p0, p1, p2, w, amt, sx) {
-      const n = 14, L = [], R = [], pts = [];
-      for (let i = 0; i <= n; i++) pts.push(quad(p0, p1, p2, amt * i / n));
-      for (let i = 0; i <= n; i++) {
-        const a = pts[Math.max(0, i-1)], b = pts[Math.min(n, i+1)];
-        let dx = b[0]-a[0], dy = b[1]-a[1];
-        const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
-        const hw = Math.sin(Math.PI * Math.pow(i / n, 0.75)) * w * 1.25;
-        L.push([pts[i][0] + sx - dy*hw, pts[i][1] + dx*hw]);
-        R.push([pts[i][0] + sx + dy*hw, pts[i][1] - dx*hw]);
-      }
-      ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]);
-      L.forEach(q => ctx.lineTo(q[0], q[1]));
-      for (let i = n; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]);
-      ctx.closePath(); ctx.fill();
-      ctx.beginPath();
-      pts.forEach((q, i) => i ? ctx.lineTo(q[0] + sx, q[1]) : ctx.moveTo(q[0] + sx, q[1]));
-      ctx.stroke();
-    }
-    function petalPath(L) {
-      ctx.beginPath(); ctx.moveTo(0, 0);
-      ctx.bezierCurveTo(-L*.72, -L*.35, -L*.56, -L*1.12, -L*.1, -L*1.18);
-      ctx.lineTo(0, -L*.98); ctx.lineTo(L*.1, -L*1.18);
-      ctx.bezierCurveTo(L*.56, -L*1.12, L*.72, -L*.35, 0, 0);
+    function grid(b, nu, nv, f) {
+      const s = b.n;
+      for (let j = 0; j <= nv; j++) for (let k = 0; k <= nu; k++) { const o = f(-1 + 2 * k / nu, j / nv); V(b, o[0], o[1], o[2], o[3]); }
+      for (let j = 0; j < nv; j++) for (let k = 0; k < nu; k++) { const a = s + j * (nu + 1) + k; b.i.push(a, a + 1, a + nu + 1, a + 1, a + nu + 2, a + nu + 1); }
     }
 
-    function drawSky(e) {
-      const fade = clamp01(e / 2);
-      ctx.fillStyle = "#ffeef0";
-      for (const s of stars) {
-        ctx.globalAlpha = fade * (0.18 + 0.32 * (0.5 + 0.5 * Math.sin(e * 1.3 * M + s.phase)));
-        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-      if (e < 4 || reduced) return;
-      const k = Math.floor((e - 4) / 6), ph = ((e - 4) % 6) / 0.9;
-      if (ph >= 1) return;
-      const x0 = 40 + (k * 97) % 260, y0 = 30 + (k * 53) % 140, hx = x0 + ph * 170, hy = y0 + ph * 85;
-      const g = ctx.createLinearGradient(hx - 45, hy - 22, hx, hy);
-      g.addColorStop(0, "rgba(255,230,230,0)"); g.addColorStop(1, `rgba(255,236,236,${0.85 * (1 - ph)})`);
-      ctx.strokeStyle = g; ctx.lineWidth = 1.3; ctx.lineCap = "round";
-      ctx.beginPath(); ctx.moveTo(hx - 45, hy - 22); ctx.lineTo(hx, hy); ctx.stroke();
-    }
-
-    function drawMoon(e) {
-      const amt = E.out(progress(T_MOON, e));
-      if (amt <= 0) return;
-      const cx = MOON[0], cy = MOON[1] - 16 * (1 - amt), pulse = 1 + 0.06 * M * Math.sin(e * 0.8);
-      for (let i = 7; i >= 1; i--) {
-        const r = MOON_R * (1 + i * 0.22);
-        const g = ctx.createRadialGradient(cx, cy, MOON_R * 0.6, cx, cy, r);
-        g.addColorStop(0, `rgba(226,150,160,${0.15 * amt * (i / 7) * pulse})`);
-        g.addColorStop(1, "rgba(226,150,160,0)");
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.283); ctx.fill();
-      }
-      const mg = ctx.createRadialGradient(cx - 22, cy - 16, 12, cx, cy, MOON_R);
-      mg.addColorStop(0, `rgba(255,228,225,${amt})`);
-      mg.addColorStop(0.65, `rgba(255,212,198,${amt})`);
-      mg.addColorStop(1, `rgba(158,104,124,${amt})`);
-      ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(cx, cy, MOON_R, 0, 6.283); ctx.fill();
-      ctx.fillStyle = `rgba(158,104,124,${0.16 * amt})`;
-      for (const [dx, dy, r] of CRATERS) { ctx.beginPath(); ctx.arc(cx + dx, cy + dy, r, 0, 6.283); ctx.fill(); }
-    }
-
-    function drawFlower(spec, e, idx) {
-      const [x, y, size, layer] = spec;
-      const b = progress([T_BLOOM[0] + idx * 0.04, T_BLOOM[1] + idx * 0.04], e);
-      if (b <= 0) return;
-      const R = FR * size, dim = layer < 0 ? BACK_DIM : 1, T = TONES[idx];
-      const br = 1 + 0.03 * M * Math.sin(e * 1.6 + idx);
-      ctx.save();
-      ctx.translate(x + swayAt(e) + 1.4 * M * Math.sin(e * 2.3 + idx * 1.3) * b, y + 1.1 * M * Math.sin(e * 1.7 + idx * 0.7));
-      ctx.rotate(0.12 * M * Math.sin(e * 0.9 + idx) + (1 - E.out(b)) * 0.6);
-      ctx.scale(br, br);
-      if (layer >= 0) {
-        const gl = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 1.9);
-        gl.addColorStop(0, `rgba(255,190,200,${0.16 * b})`); gl.addColorStop(1, "rgba(255,190,200,0)");
-        ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(0, 0, R * 1.9, 0, 6.283); ctx.fill();
-      }
-      for (let p = 0; p < 10; p++) {
-        const inner = p >= 5, q = p % 5;
-        const pb = clamp01(b * 1.6 - q * 0.1 - (inner ? 0.25 : 0));
-        if (pb <= 0) continue;
-        const L = R * (inner ? 0.62 : 1) * (0.2 + 0.8 * E.back(pb));
-        ctx.save();
-        ctx.rotate(q * 1.2566 + idx * 0.25 + (inner ? 0.63 : 0) + (1 - pb) * 0.4);
-        if (inner) {
-          ctx.fillStyle = `rgba(${T.c2},${0.9 * dim})`;
-          petalPath(L); ctx.fill();
-        } else {
-          const g = ctx.createRadialGradient(0, -L * 0.2, 1, 0, -L * 0.65, L * 1.1);
-          g.addColorStop(0, `rgba(${T.c0},${0.95 * dim})`);
-          g.addColorStop(0.55, `rgba(${T.c1},${0.96 * dim})`);
-          g.addColorStop(1, `rgba(${T.c2},${0.98 * dim})`);
-          ctx.fillStyle = g; petalPath(L); ctx.fill();
-          ctx.strokeStyle = `rgba(255,238,236,${0.28 * dim})`; ctx.lineWidth = 0.6; ctx.stroke();
-          ctx.strokeStyle = `rgba(120,60,76,${0.22 * dim})`;
-          ctx.beginPath(); ctx.moveTo(0, -L * 0.12); ctx.lineTo(0, -L * 0.8); ctx.stroke();
-        }
-        ctx.restore();
-      }
-      const sa = progress([0.55, 1], b);
-      for (let i = 0; i < 8 && sa > 0; i++) {
-        const a = i * 0.785 + idx, len = R * 0.38 * sa, sx = Math.cos(a) * len, sy = Math.sin(a) * len;
-        ctx.strokeStyle = `rgba(140,60,84,${0.7 * dim})`; ctx.lineWidth = 0.7;
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(sx, sy); ctx.stroke();
-        ctx.fillStyle = `rgba(255,214,150,${dim})`;
-        ctx.beginPath(); ctx.arc(sx, sy, 0.95, 0, 6.283); ctx.fill();
-      }
-      ctx.fillStyle = `rgba(98,42,50,${dim})`;
-      ctx.beginPath(); ctx.arc(0, 0, Math.max(1.8, R * 0.13), 0, 6.283); ctx.fill();
-      ctx.restore();
-    }
-
-    function drawWrap(e) {
-      const amt = E.out(progress(T_WRAP, e));
-      if (amt <= 0) return;
-      ctx.save();
-      ctx.globalAlpha = amt; ctx.translate(swayRaw(e) * 0.55, 0);
-      const g = ctx.createLinearGradient(135, 390, 315, 575);
-      g.addColorStop(0, "rgba(243,229,245,.92)"); g.addColorStop(0.55, "rgba(198,176,204,.88)"); g.addColorStop(1, "rgba(158,139,147,.95)");
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.moveTo(255, 517); ctx.lineTo(135, 438);
-      ctx.quadraticCurveTo(222, 402, 312, 391); ctx.lineTo(275, 517); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = "rgba(255,246,248,.45)"; ctx.lineWidth = 1.5;
-      for (const [x1, y1, x2, y2] of [[262,515,185,432],[265,515,228,412],[268,515,276,405]]) {
-        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    function drawBow(e) {
-      const amt = E.back(progress(T_BOW, e));
-      if (amt <= 0) return;
-      ctx.save();
-      ctx.translate(KNOT[0] + 5 * M * Math.sin(e * 1.4), KNOT[1] - 12);
-      ctx.scale(amt, amt);
-      for (const [pts, w] of BOW_TAILS) {
-        drawCurve(pts.map(([px, py]) => [px + 2.8 * M * Math.sin(e * 2.2 + py * 0.06) * (py / 100), py]), w, "#4b3b6e");
-      }
-      for (const [pts, w] of BOW_LOOPS) drawCurve(pts, w, "#6e5a9e");
-      ctx.fillStyle = "#c4a8ee"; ctx.beginPath(); ctx.arc(0, 0, 5, 0, 6.283); ctx.fill();
-      ctx.restore();
-    }
-
-    function drawPetal(px, py, rot, flip, alpha, color) {
-      ctx.save();
-      ctx.globalAlpha = alpha; ctx.fillStyle = color;
-      ctx.translate(px, py); ctx.rotate(rot); ctx.scale(1, flip);
-      ctx.beginPath(); ctx.ellipse(0, 0, 6.5, 3.6, 0, 0, 6.283); ctx.fill();
-      ctx.restore();
-    }
-
-    // Sahneyi harflere çevirir: parlaklık harfi, renk rengi belirler
-    function drawGlyphs(e) {
-      mc.drawImage(sc, 0, 0, COLS, ROWS);
-      const d = mc.getImageData(0, 0, COLS, ROWS).data, tk = Math.floor(e * 4);
-      main.font = `700 ${CH}px Consolas, "JetBrains Mono", monospace`;
-      for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-          const i = (r * COLS + c) * 4, R = d[i], G = d[i+1], B = d[i+2];
-          const l = (0.3 * R + 0.59 * G + 0.11 * B) / 255;
-          if (l < 0.07) continue;
-          let k = Math.min(9, Math.floor(Math.sqrt(l) * 10));
-          if ((((c * 73856093) ^ (r * 19349663) ^ (tk * 83492791)) >>> 0) % 7 === 0) k = Math.max(1, k - 1);
-          main.fillStyle = `rgb(${Math.min(255, R * 1.5) | 0},${Math.min(255, G * 1.5) | 0},${Math.min(255, B * 1.5) | 0})`;
-          main.fillText(RAMP[k], c * CW, r * CH + CH * 0.85);
-        }
-      }
-    }
-
-    function drawRain(e) {
-      main.font = "10px Consolas, monospace";
-      for (let i = 0; i < 22; i++) {
-        const sp = 22 + (i * 37) % 30, len = 9 + (i * 5) % 8;
-        const head = (e * M * sp + i * 97) % (H + len * 10);
-        for (let j = 0; j < len; j++) {
-          const y = head - j * 10;
-          if (y < 0 || y > H) continue;
-          main.fillStyle = `rgba(255,170,190,${0.2 * (1 - j / len) * (j === 0 ? 2 : 1)})`;
-          main.fillText(CODE[(i * 3 + j + Math.floor(e * 3 * M)) % CODE.length], i * 19 + 6, y);
-        }
-      }
-    }
-
-    function drawTerminal(e) {
-      const shown = LOG.filter(l => l[0] <= e).slice(-3);
-      main.font = "11px Consolas, 'JetBrains Mono', monospace";
-      shown.forEach((l, i) => {
-        const last = i === shown.length - 1;
-        const n = Math.min(l[1].length, Math.floor((e - l[0]) * 30));
-        main.fillStyle = `rgba(255,206,196,${last ? 0.85 : 0.42})`;
-        main.fillText("> " + l[1].slice(0, n) + (last && Math.floor(e * 2) % 2 === 0 ? "▌" : ""), 20, 712 - (shown.length - 1 - i) * 16);
+    const P0 = [0.72, 0.2, 0.36], P1 = [1, 0.74, 0.82], P2 = [1, 0.93, 0.96];
+    // Tek sakura yaprağı: çentikli uç, kase gibi kıvrım, merkezden kenara renk geçişi
+    function petal(b, yaw, tilt, len, off) {
+      const cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt);
+      grid(b, 8, 12, (u, v) => {
+        const s = v < 0.72 ? Math.sin(v / 0.72 * 1.5708) : Math.sqrt(Math.max(0, 1 - Math.pow((v - 0.72) / 0.28, 2) * 0.9));
+        const hw = 0.05 + 0.43 * s;
+        const r = (v - 0.16 * v * v * v * Math.exp(-u * u * 14)) * len + off, lat = u * hw * len;
+        const h = (0.3 * v * v + 0.45 * u * u * hw * v + 0.02) * len;
+        const rt = r * ct - h * st, ht = r * st + h * ct;
+        let c = lc(P0, P1, cl(v * 2.2)); c = lc(c, P2, cl((v - 0.4) * 1.7) * (0.45 + 0.55 * Math.abs(u)));
+        return [rt * cy + lat * sy, ht, -rt * sy + lat * cy, c];
       });
     }
 
-    function render(now) {
-      const dt = Math.min(0.05, (now - lastNow) / 1000);
-      lastNow = now;
-      const e = (now - startTime) / 1000, md = MODES[mode];
-      tilt += (tiltTarget - tilt) * Math.min(1, dt * 3);
-
-      // 1) sahne
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
-      drawSky(e);
-      drawMoon(e);
-
-      const sway = swayAt(e), bAmt = E.out(progress(T_BRANCH, e)), stemAmt = E.out(progress(T_STEM, e));
-      if (stemAmt > 0) for (const [p0, p1, p2, w] of STEMS) growCurve(p0, p1, p2, stemAmt, sway * 0.25, "#704e48", w, 1);
-      if (bAmt > 0) {
-        FLOWERS.forEach(([x, y], idx) => {
-          const start = [KNOT[0] - 6 + 12 * ((idx * 0.618) % 1), KNOT[1]];
-          const ctrl = [236 + 0.22 * (x - CENTER[0]), 428 + 0.12 * (y - CENTER[1])];
-          growCurve(start, ctrl, [x, y], bAmt, sway, "#5c3f3a", 1.2, 0.72);
-        });
-      }
-      FLOWERS.forEach((s, i) => { if (s[3] < 0) drawFlower(s, e, i); });
-
-      const leafAmt = E.out(progress(T_LEAF, e));
-      if (leafAmt > 0) {
-        ctx.save();
-        ctx.globalAlpha = 0.95; ctx.fillStyle = "rgba(112,128,96,.95)";
-        ctx.strokeStyle = "rgba(205,220,185,.35)"; ctx.lineWidth = 0.8; ctx.lineJoin = "round";
-        for (const [p0, p1, p2, w] of LEAVES) drawLeaf(p0, p1, p2, w, leafAmt, sway * 0.8);
-        ctx.restore();
-      }
-      FLOWERS.forEach((s, i) => { if (s[3] >= 0) drawFlower(s, e, i); });
-      drawWrap(e);
-      drawBow(e);
-
-      const petalAmt = progress(T_PETAL, e);
-      if (petalAmt > 0) {
-        for (const [pts, count, spread, off, a] of PETAL_PATHS) {
-          for (let k = 0; k < count; k++) {
-            const [px, py] = catmull(pts, (e * 0.14 * M + k / count + off) % 1);
-            drawPetal(px + spread * 0.25 * Math.sin(e * 2.2 + k * 1.7), py, e * 1.8 * M + k,
-              0.35 + 0.65 * Math.abs(Math.cos(e * 2.4 + k * 2)), petalAmt * a * 0.85, "#fad0ca");
-          }
+    function flowerGeo() {
+      const b = B();
+      for (let k = 0; k < 5; k++) { petal(b, k * 1.2566, 0.3, 1, 0); petal(b, k * 1.2566 + 0.628, 0.62, 0.7, 0); }
+      const dc = [0.55, 0.1, 0.28], ctr = V(b, 0, 0.03, 0, dc);
+      for (let k = 0; k <= 12; k++) { const a = k / 12 * 6.283; V(b, Math.cos(a) * 0.13, 0.03, Math.sin(a) * 0.13, dc); }
+      for (let k = 0; k < 12; k++) b.i.push(ctr, ctr + 1 + k, ctr + 2 + k);
+      for (let s = 0; s < 16; s++) { // erkek organlar
+        const a = s * 2.399 + R(), L = 0.5 + 0.2 * R(), cs = Math.cos(a), sn = Math.sin(a), w = 0.011, base = b.n;
+        for (let j = 0; j <= 6; j++) {
+          const t = j / 6, r = L * Math.pow(t, 1.2) * 0.9 + 0.02, h = 0.06 + 0.34 * t - 0.12 * t * t, col = lc([1, 0.8, 0.86], [0.95, 0.4, 0.6], t);
+          V(b, cs * r - sn * w, h, sn * r + cs * w, col); V(b, cs * r + sn * w, h, sn * r - cs * w, col);
         }
+        for (let j = 0; j < 6; j++) { const a2 = base + 2 * j; b.i.push(a2, a2 + 1, a2 + 2, a2 + 1, a2 + 3, a2 + 2); }
+        const tx = cs * (L * 0.9 + 0.02), tz = sn * (L * 0.9 + 0.02), ty = 0.28, gd = [1, 0.82, 0.35], q = 0.032;
+        const o = [V(b, tx, ty + q, tz, gd), V(b, tx, ty - q, tz, gd), V(b, tx + q, ty, tz, gd), V(b, tx, ty, tz + q, gd), V(b, tx - q, ty, tz, gd), V(b, tx, ty, tz - q, gd)];
+        for (let k = 0; k < 4; k++) { const m = 2 + k, n2 = 2 + (k + 1) % 4; b.i.push(o[0], o[m], o[n2], o[1], o[n2], o[m]); }
       }
-      for (let i = bursts.length - 1; i >= 0; i--) {
-        const p = bursts[i];
-        p.life -= dt;
-        if (p.life <= 0) { bursts.splice(i, 1); continue; }
-        p.vy += 90 * dt; p.vx *= 0.99; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
-        drawPetal(p.x, p.y, p.rot, 0.35 + 0.65 * Math.abs(Math.cos(p.rot * 1.7)), clamp01(p.life / 0.8) * 0.9, p.color);
-      }
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      for (const d of dust) {
-        ctx.globalAlpha = 0.6 + 0.4 * Math.sin(e * 2 + d.phase);
-        ctx.fillStyle = d.color;
-        ctx.beginPath();
-        ctx.arc(d.x + 4 * Math.sin(e * 1.3 * M + d.phase), (d.y + e * M * (10 + d.r * 8)) % H, d.r, 0, 6.283);
-        ctx.fill();
-      }
-      ctx.restore();
+      return G(b);
+    }
+    function leafGeo() {
+      const b = B();
+      grid(b, 4, 8, (u, v) => { const hw = 0.3 * Math.sin(Math.PI * Math.pow(v, 0.75)); return [u * hw, v, 0.14 * v * v + 0.15 * Math.abs(u) * hw, lc([0.28, 0.42, 0.28], [0.56, 0.72, 0.46], v)]; });
+      return G(b);
+    }
+    function petalGeo() { const b = B(); petal(b, 0, 0.2, 1, -0.5); return G(b); }
 
-      // 2) ekran: gökyüzü, kod yağmuru, boya katmanı, harf katmanı
-      main.setTransform(dpr, 0, 0, dpr, 0, 0);
-      main.globalAlpha = 1; main.globalCompositeOperation = "source-over";
-      main.fillStyle = bg; main.fillRect(0, 0, W, H);
-      if (md.g) drawRain(e);
-      if (md.p) {
-        main.globalCompositeOperation = "lighter"; main.globalAlpha = md.p;
-        main.drawImage(sc, 0, 0, W, H);
-        main.globalCompositeOperation = "source-over"; main.globalAlpha = 1;
-      }
-      if (md.g) { drawGlyphs(e); drawTerminal(e); }
-      requestAnimationFrame(render);
+    // ---------- ışık ----------
+    scene.add(new THREE.AmbientLight(0xffdde6, 0.5));
+    scene.add(new THREE.HemisphereLight(0xffeef2, 0x40204a, 0.35));
+    const key = new THREE.DirectionalLight(0xfff0f2, 0.7); key.position.set(-3, 4, 6); scene.add(key);
+    const rim = new THREE.DirectionalLight(0xff9ec0, 0.55); rim.position.set(4, 2, -4); scene.add(rim);
+    const fill = new THREE.PointLight(0xffb4c8, 0.6, 12); fill.position.set(0, 1, 3.5); scene.add(fill);
+
+    // ---------- gökyüzü: ay, yıldız, ışıltı ----------
+    function tex(draw, s) { const c = document.createElement("canvas"); c.width = c.height = s; draw(c.getContext("2d"), s); return new THREE.CanvasTexture(c); }
+    const dotTex = tex((g, s) => { const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, s, s); }, 64);
+    const moonTex = tex((g, s) => {
+      const h = g.createRadialGradient(s / 2, s / 2, s * 0.15, s / 2, s / 2, s / 2);
+      h.addColorStop(0, "rgba(226,150,160,.5)"); h.addColorStop(1, "rgba(226,150,160,0)");
+      g.fillStyle = h; g.fillRect(0, 0, s, s);
+      const m = g.createRadialGradient(s * 0.44, s * 0.44, 10, s / 2, s / 2, s * 0.24);
+      m.addColorStop(0, "#ffe4e1"); m.addColorStop(0.65, "#ffd4c6"); m.addColorStop(1, "#9e687c");
+      g.fillStyle = m; g.beginPath(); g.arc(s / 2, s / 2, s * 0.24, 0, 6.283); g.fill();
+      g.fillStyle = "rgba(158,104,124,.17)";
+      [[-30, -20, 14], [25, 10, 20], [-5, 38, 10], [40, -35, 9]].forEach(([x, y, r]) => { g.beginPath(); g.arc(s / 2 + x * 1.1, s / 2 + y * 1.1, r * 1.1, 0, 6.283); g.fill(); });
+    }, 512);
+    const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonTex, transparent: true, depthWrite: false, opacity: 0 }));
+    moon.position.set(-1.5, 2.5, -5); moon.scale.set(7, 7, 1); scene.add(moon);
+
+    function points(n, spread, size, color, op) {
+      const a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { a[i * 3] = (R() - 0.5) * spread[0]; a[i * 3 + 1] = (R() - 0.5) * spread[1]; a[i * 3 + 2] = spread[2] + R() * spread[3]; }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(a, 3));
+      const p = new THREE.Points(g, new THREE.PointsMaterial({ size, map: dotTex, color, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending }));
+      scene.add(p); return p;
+    }
+    const stars = points(140, [13, 11, -9, 3], 0.09, 0xffeef0, 0.7);
+    const sparks = points(120, [6, 7, -1.5, 3.5], 0.07, 0xffc8d6, 0.8);
+
+    // ---------- buket ----------
+    const grp = new THREE.Group(); scene.add(grp);
+    const flowerMat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.55, emissive: 0x2a0c18, emissiveIntensity: 0.6 });
+    const branchMat = new THREE.MeshStandardMaterial({ color: 0x5c3f3a, roughness: 0.8, emissive: 0x150a08 });
+    const budMat = new THREE.MeshStandardMaterial({ color: 0xee739d, roughness: 0.5, emissive: 0x3a1020 });
+    const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.7, emissive: 0x0a1408 });
+    const up = new THREE.Vector3(0, 1, 0), D = new THREE.Object3D();
+
+    const N = 46, NB = 12, CC = new THREE.Vector3(0, 0.9, 0), BASE = -0.8;
+    const FL = [], BR = [];
+    for (let i = 0; i < N + NB; i++) {
+      const bud = i >= N;
+      let ct, ph, rad;
+      if (!bud) { ct = 1 - (i + 0.5) / N * 1.5; ph = i * 2.39996; rad = 1.5 * (0.86 + 0.22 * R()); }
+      else { ct = 0.85 - R() * 1.2; ph = R() * 6.283; rad = 1.7; }
+      const st = Math.sqrt(1 - ct * ct), dir = new THREE.Vector3(st * Math.cos(ph), ct, st * Math.sin(ph));
+      const pos = CC.clone().addScaledVector(dir, rad);
+      const start = new THREE.Vector3((R() - 0.5) * 0.12, BASE, (R() - 0.5) * 0.12);
+      const ctrl = new THREE.Vector3(pos.x * 0.35, (BASE + pos.y) / 2 + 0.2, pos.z * 0.35);
+      const curve = new THREE.QuadraticBezierCurve3(start, ctrl, pos);
+      const geo = new THREE.TubeGeometry(curve, 14, 0.014, 4, false);
+      const mesh = new THREE.Mesh(geo, branchMat); grp.add(mesh);
+      const quat = new THREE.Quaternion().setFromUnitVectors(up, dir);
+      const item = { pos, dir, geo, curve, quat: quat.clone().multiply(new THREE.Quaternion().setFromAxisAngle(up, R() * 6.283)), s: 0.36 + R() * 0.08 };
+      BR.push(item);
+      if (bud) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), budMat);
+        m.position.copy(pos); m.quaternion.copy(quat); item.mesh = m; grp.add(m);
+      } else FL.push(item);
+    }
+    const flowers = new THREE.InstancedMesh(flowerGeo(), flowerMat, N);
+    const tints = [[1, 1, 1], [1, 0.93, 0.95], [0.96, 0.82, 0.9]], tc = new THREE.Color();
+    for (let i = 0; i < N; i++) { const t = tints[Math.floor(R() * 3)]; tc.setRGB(t[0], t[1], t[2]); flowers.setColorAt(i, tc); }
+    flowers.instanceColor.needsUpdate = true; grp.add(flowers);
+
+    const LG = leafGeo(), LV = [];
+    for (let k = 0; k < 24; k++) {
+      const br = BR[Math.floor(R() * N)], p = br.curve.getPoint(0.5 + R() * 0.35);
+      const dir = p.clone().sub(new THREE.Vector3(0, 0.4, 0)).normalize().add(new THREE.Vector3((R() - 0.5) * 0.6, (R() - 0.5) * 0.4, (R() - 0.5) * 0.6)).normalize();
+      const m = new THREE.Mesh(LG, leafMat); m.position.copy(p);
+      m.quaternion.setFromUnitVectors(up, dir).multiply(new THREE.Quaternion().setFromAxisAngle(up, R() * 6.283));
+      m.userData.s = 0.5 + R() * 0.3; grp.add(m); LV.push(m);
     }
 
-    const toFrame = ev => {
-      const r = canvas.getBoundingClientRect();
-      return [(ev.clientX - r.left) / r.width * W, (ev.clientY - r.top) / r.height * H];
-    };
-    canvas.addEventListener("pointermove", ev => { tiltTarget = (toFrame(ev)[0] / W - 0.5) * 2; });
-    canvas.addEventListener("pointerleave", () => { tiltTarget = 0; });
-    canvas.addEventListener("pointerdown", ev => {
-      const [x, y] = toFrame(ev), shades = ["#fad0ca", "#f6b9c6", "#ffe4e8", "#eeaabb"];
-      for (let i = 0; i < 16 && bursts.length < 300; i++) {
-        const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4, s = 40 + Math.random() * 110;
-        bursts.push({
-          x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, rot: Math.random() * 6.28,
-          vr: (Math.random() - 0.5) * 7, life: 1.6 + Math.random() * 1.6,
-          color: shades[Math.floor(Math.random() * shades.length)],
-        });
-      }
+    // alt saplar
+    const stems = [];
+    for (let k = 0; k < 5; k++) {
+      const dx = (R() - 0.5) * 0.2, dz = (R() - 0.5) * 0.2;
+      const c = new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.7, 0), new THREE.Vector3(dx * 0.4, -1.8, dz * 0.4), new THREE.Vector3(dx, -3.0, dz)]);
+      const g = new THREE.TubeGeometry(c, 16, 0.03, 5, false); grp.add(new THREE.Mesh(g, branchMat)); stems.push(g);
+    }
+
+    // kâğıt sargı + kurdele
+    const wrapG = new THREE.Group(); wrapG.position.y = -0.75; grp.add(wrapG);
+    const cone = new THREE.CylinderGeometry(1.05, 0.14, 1.6, 32, 1, true), pp = cone.attributes.position;
+    for (let i = 0; i < pp.count; i++) { const f = 1 + 0.06 * Math.sin(Math.atan2(pp.getZ(i), pp.getX(i)) * 7); pp.setX(i, pp.getX(i) * f); pp.setZ(i, pp.getZ(i) * f); }
+    cone.computeVertexNormals();
+    const wrap = new THREE.Mesh(cone, new THREE.MeshStandardMaterial({ color: 0xc9b3da, side: THREE.DoubleSide, roughness: 0.8, emissive: 0x1a1224 }));
+    wrap.position.y = -0.8; wrapG.add(wrap);
+    const ribM = new THREE.MeshStandardMaterial({ color: 0x6e5a9e, roughness: 0.45 }), tailM = new THREE.MeshStandardMaterial({ color: 0x4b3b6e, roughness: 0.5 });
+    const rr = 0.14 + 0.91 * 0.5;
+    const band = new THREE.Mesh(new THREE.TorusGeometry(rr + 0.06, 0.04, 8, 40), ribM); band.rotation.x = Math.PI / 2; band.position.y = -0.8; wrapG.add(band);
+    const bow = new THREE.Group(); bow.position.set(0, -0.8, rr + 0.1); wrapG.add(bow);
+    const loop = new THREE.SphereGeometry(1, 16, 12);
+    [[1, 0.35], [-1, -0.35]].forEach(([s, rz]) => { const m = new THREE.Mesh(loop, ribM); m.scale.set(0.22, 0.12, 0.05); m.position.set(0.2 * s, 0.03, 0); m.rotation.z = rz; bow.add(m); });
+    [[-0.08, -0.2], [0.1, 0.25]].forEach(([x, rz]) => { const t = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.5, 0.015), tailM); t.position.set(x, -0.27, 0); t.rotation.z = rz; bow.add(t); });
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), tailM); bow.add(knot);
+
+    // düşen yapraklar
+    const NP = 70, falling = new THREE.InstancedMesh(petalGeo(), flowerMat, NP);
+    const PS = Array.from({ length: NP }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rx: R() * 6, ry: R() * 6, rz: R() * 6, sx: (R() - 0.5) * 3, sy: (R() - 0.5) * 3, sz: (R() - 0.5) * 3, fs: 0.25 + R() * 0.3, s: 0.14 + R() * 0.07 }));
+    function respawn(p, top) { p.x = (R() - 0.5) * 5; p.y = top ? 3.4 + R() * 0.6 : -3.2 + R() * 6.4; p.z = (R() - 0.5) * 3.5; p.vx = p.vy = p.vz = 0; }
+    PS.forEach((p, i) => { respawn(p, false); const t = tints[i % 3]; tc.setRGB(t[0], t[1], t[2]); falling.setColorAt(i, tc); });
+    falling.instanceColor.needsUpdate = true; scene.add(falling);
+
+    // ---------- giriş animasyonu ----------
+    let introDone = false;
+    function intro(T) {
+      grp.scale.setScalar(0.88 + 0.12 * eo(cl(T / 2)));
+      moon.material.opacity = cl(T / 1.5);
+      BR.forEach((b, i) => {
+        b.geo.setDrawRange(0, Math.floor(eo(cl((T - 0.3 - i * 0.022) / 1.3)) * 14) * 24);
+        if (b.mesh) { const s = eo(cl((T - 1.4 - i * 0.02) / 0.8)); b.mesh.scale.set(0.07 * s, 0.12 * s, 0.07 * s); }
+      });
+      FL.forEach((f, i) => {
+        const bl = cl((T - 1.2 - i * 0.035) / 1.5), e = Math.max(0.0001, eb(bl));
+        D.position.copy(f.pos); D.quaternion.copy(f.quat);
+        D.scale.set(f.s * e, f.s * e * (1 + 0.8 * (1 - bl)), f.s * e); D.updateMatrix(); flowers.setMatrixAt(i, D.matrix);
+      });
+      flowers.instanceMatrix.needsUpdate = true;
+      LV.forEach((m, k) => m.scale.setScalar(Math.max(0.0001, eo(cl((T - 2.2 - k * 0.04) / 0.9)) * m.userData.s)));
+      stems.forEach(g => g.setDrawRange(0, Math.floor(eo(cl((T - 0.1) / 1.2)) * 16) * 30));
+      wrapG.scale.setScalar(Math.max(0.0001, eo(cl((T - 0.2) / 1.1))));
+      bow.scale.setScalar(Math.max(0.0001, eb(cl((T - 2.3) / 0.9))));
+      if (T > 6) introDone = true;
+    }
+
+    // ---------- etkileşim ----------
+    let dragging = false, lastX = 0, lastY = 0, downX = 0, downY = 0, velY = autoSpeed;
+    cv.addEventListener("pointerdown", e => { dragging = true; lastX = downX = e.clientX; lastY = downY = e.clientY; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener("pointermove", e => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY; lastX = e.clientX; lastY = e.clientY;
+      grp.rotation.y += dx * 0.012; grp.rotation.x = cl(grp.rotation.x + dy * 0.006, -0.5, 0.5);
+      velY = cl(dx * 0.012 * 60, -6, 6);
     });
-    document.getElementById("replayBtn").addEventListener("click", () => { startTime = performance.now(); bursts.length = 0; });
-    const modeBtn = document.getElementById("modeBtn");
-    modeBtn.addEventListener("click", () => {
-      mode = (mode + 1) % MODES.length;
-      modeBtn.textContent = "Mod: " + MODES[mode].n;
+    const up_ = e => {
+      if (!dragging) return; dragging = false;
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) < 6) { // dokunma: yaprak savur
+        for (let k = 0; k < 22; k++) {
+          const p = PS[Math.floor(R() * NP)], a = R() * 6.283, sp = 1.4 + R() * 1.2;
+          p.x = (R() - 0.5) * 1.2; p.y = 1 + (R() - 0.5) * 1.2; p.z = (R() - 0.5) * 1.2;
+          p.vx = Math.cos(a) * sp; p.vz = Math.sin(a) * sp; p.vy = 0.8 + R();
+        }
+      }
+    };
+    cv.addEventListener("pointerup", up_); cv.addEventListener("pointercancel", up_);
+
+    let t0 = performance.now(), last = t0;
+    document.getElementById("replayBtn").addEventListener("click", () => { t0 = performance.now(); introDone = false; });
+    const spinBtn = document.getElementById("spinBtn");
+    spinBtn.addEventListener("click", () => {
+      const on = autoSpeed === 0;
+      autoSpeed = on ? (reduced ? 0.05 : 0.35) : 0;
+      spinBtn.textContent = "Dönüş: " + (on ? "Açık" : "Kapalı");
     });
 
-    requestAnimationFrame(render);
+    // ---------- döngü ----------
+    function loop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const T = (now - t0) / 1000;
+      if (!introDone) intro(T);
+
+      if (!dragging) {
+        velY += (autoSpeed - velY) * Math.min(1, dt * 1.2);
+        grp.rotation.y += velY * dt;
+        grp.rotation.x += (0.15 - grp.rotation.x) * Math.min(1, dt * 1.2);
+      }
+      grp.rotation.z = 0.035 * Math.sin(T * 0.9) * (reduced ? 0.15 : 1);
+
+      const pa = cl(T / 2.5);
+      for (let i = 0; i < NP; i++) {
+        const p = PS[i], k = Math.min(1, dt * 1.5);
+        p.vy += (-p.fs - p.vy) * k; p.vx += (Math.sin(T * 0.7 + p.y) * 0.15 - p.vx) * k; p.vz += (0 - p.vz) * k;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        p.rx += p.sx * dt; p.ry += p.sy * dt; p.rz += p.sz * dt;
+        if (p.y < -3.4) respawn(p, true);
+        D.position.set(p.x, p.y, p.z); D.rotation.set(p.rx, p.ry, p.rz); D.scale.setScalar(Math.max(0.0001, p.s * pa)); D.updateMatrix();
+        falling.setMatrixAt(i, D.matrix);
+      }
+      falling.instanceMatrix.needsUpdate = true;
+
+      const sp = sparks.geometry.attributes.position;
+      for (let i = 0; i < sp.count; i++) {
+        let y = sp.getY(i) + (0.15 + (i % 5) * 0.04) * dt; if (y > 3.6) y = -3.6;
+        sp.setY(i, y); sp.setX(i, sp.getX(i) + Math.sin(T + i) * 0.1 * dt);
+      }
+      sp.needsUpdate = true;
+      stars.material.opacity = 0.55 + 0.15 * Math.sin(T * 1.2);
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  })();
   </script>
 </body>
 </html>
