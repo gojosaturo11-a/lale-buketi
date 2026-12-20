@@ -41,94 +41,81 @@
     <div class="hud">@gojo_wpp<small>dokun: yaprak savur</small></div>
     <div class="controls">
       <button id="replayBtn" type="button">Baştan</button>
-      <button id="asciiBtn" type="button">ASCII: Açık</button>
+      <button id="modeBtn" type="button">Mod: Karma</button>
     </div>
   </div>
 
   <script>
-    const FRAME_WIDTH = 413, FRAME_HEIGHT = 734;
-    const KNOT = [265.0, 516.0];
-    const BOUQUET_CENTER = [205.0, 335.0];
-    const FLOWER_RADIUS = 30.0, BACK_DIM = 0.42, PETAL_COUNT = 5;
+    const W = 413, H = 734;
+    const KNOT = [265, 516], CENTER = [205, 335];
+    const FR = 30, BACK_DIM = 0.42;
+    const T_MOON = [0, 1.5], T_STEM = [0.1, 1.1], T_BRANCH = [0.8, 2.1], T_WRAP = [1.2, 2.5];
+    const T_LEAF = [2.0, 2.8], T_BLOOM = [1.4, 2.7], T_BOW = [2.5, 3.3], T_PETAL = [1.4, 2.4];
+    const MOON = [140, 262], MOON_R = 92, SWAY = 5.5;
 
-    const MOON_TIMES = [0.0, 1.5], LOWER_STEM_TIMES = [0.1, 1.1], BRANCH_TIMES = [0.8, 2.1];
-    const WRAP_TIMES = [1.2, 2.5], LEAF_TIMES = [2.0, 2.8], BLOOM_TIMES = [1.4, 2.7];
-    const BOW_TIMES = [2.5, 3.3], PETAL_TIMES = [1.4, 2.4];
-
-    const MOON_CENTER = [140.0, 262.0], MOON_RADIUS = 92.0, MOON_HALO = 0.15, MOON_RISE = 16.0;
-    const SWAY = 5.5, FLOWER_BOB = 1.1, RIBBON_SWAY = 5.0, DUST_COUNT = 240, STAR_COUNT = 80;
-
-    // [x, y, size, _, _, _, layer]
+    // [x, y, size, layer]
     const FLOWERS = [
-      [222, 285, 0.92, 0.10, -0.60, 0.34, -1], [138, 290, 0.84, -0.30, -0.10, 0.34, -1],
-      [204, 328, 0.88, 0.10, 0.10, 0.34, -1], [262, 338, 0.92, 0.30, 0.35, 0.36, -1],
-      [292, 380, 0.82, 0.70, 0.30, 0.46, -1], [150, 384, 0.86, -0.10, 0.60, 0.40, -1],
-      [200, 252, 0.94, 0.15, -0.55, 0.34, 0], [120, 318, 0.96, -0.55, 0.10, 0.34, 0],
-      [302, 330, 0.86, 0.35, -0.45, 0.38, 0], [198, 291, 0.92, 0.10, -0.25, 0.30, 0],
-      [141, 352, 0.92, -0.25, 0.45, 0.32, 0], [158, 243, 0.98, -0.12, -0.50, 0.34, 0],
-      [119, 271, 1.00, -0.60, -0.30, 0.32, 0], [322, 322, 0.74, 1.05, -0.35, 0.60, 0],
-      [237, 257, 1.00, 0.30, -0.45, 0.28, 0], [310, 357, 0.86, 0.70, 0.15, 0.36, 0],
-      [108, 369, 0.94, -0.65, 0.15, 0.40, 0], [274, 299, 1.00, 0.50, -0.20, 0.30, 0],
-      [272, 383, 0.94, 0.25, 0.65, 0.36, 0], [170, 350, 0.98, -0.10, 0.20, 0.26, 0],
-      [163, 305, 1.00, -0.25, -0.12, 0.24, 0], [235, 314, 1.04, 0.12, 0.00, 0.22, 0],
-      [222, 357, 1.00, 0.08, 0.28, 0.24, 0], [89, 411, 0.90, -1.00, 0.25, 0.50, 1],
-      [180, 414, 0.96, 0.15, 0.80, 0.40, 1], [127, 412, 0.96, -0.30, 0.40, 0.30, 1],
+      [222,285,.92,-1],[138,290,.84,-1],[204,328,.88,-1],[262,338,.92,-1],[292,380,.82,-1],[150,384,.86,-1],
+      [200,252,.94,0],[120,318,.96,0],[302,330,.86,0],[198,291,.92,0],[141,352,.92,0],[158,243,.98,0],
+      [119,271,1,0],[322,322,.74,0],[237,257,1,0],[310,357,.86,0],[108,369,.94,0],[274,299,1,0],
+      [272,383,.94,0],[170,350,.98,0],[163,305,1,0],[235,314,1.04,0],[222,357,1,0],
+      [89,411,.9,1],[180,414,.96,1],[127,412,.96,1],
     ];
-
     const LEAVES = [
-      [[104, 300], [84, 290], [54, 291], 5.4], [[104, 298], [86, 282], [67, 285], 4.4],
-      [[106, 300], [84, 304], [76, 331], 5.0], [[160, 285], [150, 268], [133, 264], 5.0],
-      [[258, 290], [268, 272], [262, 250], 5.4], [[178, 275], [166, 268], [160, 255], 4.0],
-      [[292, 318], [302, 304], [318, 301], 4.2], [[206, 396], [196, 380], [203, 360], 6.0],
-      [[250, 400], [246, 372], [256, 340], 6.0],
+      [[104,300],[84,290],[54,291],5.4],[[104,298],[86,282],[67,285],4.4],[[106,300],[84,304],[76,331],5],
+      [[160,285],[150,268],[133,264],5],[[258,290],[268,272],[262,250],5.4],[[178,275],[166,268],[160,255],4],
+      [[292,318],[302,304],[318,301],4.2],[[206,396],[196,380],[203,360],6],[[250,400],[246,372],[256,340],6],
     ];
-
-    const LOWER_STEMS = [
-      [[262, 515], [279, 590], [281, 679], 2.6], [[264, 515], [286, 566], [312, 629], 2.2],
-      [[267, 515], [282, 560], [300, 611], 1.9], [[261, 515], [272, 565], [290, 640], 1.8],
-      [[268, 515], [276, 540], [292, 588], 1.6],
+    const STEMS = [
+      [[262,515],[279,590],[281,679],2.6],[[264,515],[286,566],[312,629],2.2],[[267,515],[282,560],[300,611],1.9],
+      [[261,515],[272,565],[290,640],1.8],[[268,515],[276,540],[292,588],1.6],
     ];
-
     const BOW_LOOPS = [
-      [[[0, 0], [14, -11], [34, -11], [50, -3], [43, 7], [22, 5], [0, 2]], 7.0],
-      [[[0, 0], [-14, -8], [-32, 3], [-43, 19], [-33, 25], [-16, 13], [0, 3]], 6.6],
+      [[[0,0],[14,-11],[34,-11],[50,-3],[43,7],[22,5],[0,2]], 7],
+      [[[0,0],[-14,-8],[-32,3],[-43,19],[-33,25],[-16,13],[0,3]], 6.6],
     ];
     const BOW_TAILS = [
-      [[[0, 2], [-12, 18], [-30, 34], [-27, 58], [-37, 84]], 5.4],
-      [[[0, 3], [-5, 26], [3, 52], [-4, 78], [2, 103]], 5.0],
-      [[[2, 2], [20, 14], [42, 24], [45, 46], [59, 78]], 5.2],
+      [[[0,2],[-12,18],[-30,34],[-27,58],[-37,84]], 5.4],
+      [[[0,3],[-5,26],[3,52],[-4,78],[2,103]], 5],
+      [[[2,2],[20,14],[42,24],[45,46],[59,78]], 5.2],
     ];
-
     const PETAL_PATHS = [
-      [[[436, 190], [386, 300], [384, 440], [322, 560], [236, 668], [170, 790]], 4, 27.0, [0.2, 1.3], 1.0],
-      [[[92, 408], [64, 470], [46, 560], [34, 630], [2, 700], [-40, 760]], 3, 21.0, [0.6, 0.9], 0.62],
-      [[[318, 322], [352, 319], [372, 380], [366, 470], [396, 560], [440, 640]], 2, 20.0, [0.3, 0.5], 0.85],
+      [[[436,190],[386,300],[384,440],[322,560],[236,668],[170,790]], 4, 27, 0.2, 1],
+      [[[92,408],[64,470],[46,560],[34,630],[2,700],[-40,760]], 3, 21, 0.6, 0.62],
+      [[[318,322],[352,319],[372,380],[366,470],[396,560],[440,640]], 2, 20, 0.3, 0.85],
     ];
-
-    const DUST_COLORS = ["rgba(255,209,220,0.8)", "rgba(255,240,245,0.75)", "rgba(255,206,160,0.7)"];
-    const WORDS = { petal: "sakurapetalbloompink", moon: "moonlight" };
+    const CRATERS = [[-30,-20,14],[25,10,20],[-5,38,10],[40,-35,9],[-48,22,8]];
+    const DUST_COLORS = ["rgba(255,209,220,.8)", "rgba(255,240,245,.75)", "rgba(255,206,160,.7)"];
+    const CODE = "桜花月さくらsakura01<>{}/;";
     const LOG = [
-      [0.0, "moon.rise()"], [0.1, "stems.grow(5)"], [0.8, "branches.spread(26)"],
-      [1.2, "wrap.fold()"], [1.4, "bloom(sakura x 26)"], [2.4, "petals.fall()"],
-      [2.5, "ribbon.tie()"], [4.4, "render(); // @gojo_wpp"],
+      [0,"moon.rise()"],[0.1,"stems.grow(5)"],[0.8,"branches.spread(26)"],[1.2,"wrap.fold()"],
+      [1.4,"bloom(sakura x 26)"],[2.4,"petals.fall()"],[2.5,"ribbon.tie()"],[4.4,"render(); // @gojo_wpp"],
     ];
-    const CRATERS = [[-30, -20, 14], [25, 10, 20], [-5, 38, 10], [40, -35, 9], [-48, 22, 8]];
+    const MODES = [
+      { n: "Karma", p: 0.5, g: 1 },
+      { n: "ASCII", p: 0, g: 1 },
+      { n: "Boyalı", p: 1, g: 0 },
+    ];
 
     const canvas = document.getElementById("scene");
-    const ctx = canvas.getContext("2d");
-    const replayBtn = document.getElementById("replayBtn");
-    const asciiBtn = document.getElementById("asciiBtn");
-
+    const main = canvas.getContext("2d");
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-    canvas.width = FRAME_WIDTH * dpr;
-    canvas.height = FRAME_HEIGHT * dpr;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    // sahne önce görünmeyen bir tuvale çizilir, sonra boya ve/veya harf olarak ekrana basılır
+    const sc = document.createElement("canvas");
+    sc.width = W * dpr; sc.height = H * dpr;
+    const ctx = sc.getContext("2d");
+
+    const CW = 5, CH = 8.5, COLS = Math.ceil(W / CW), ROWS = Math.ceil(H / CH);
+    const mini = document.createElement("canvas");
+    mini.width = COLS; mini.height = ROWS;
+    const mc = mini.getContext("2d", { willReadFrequently: true });
+    mc.imageSmoothingQuality = "high";
+    const RAMP = " .:-=+*#%@";
 
     const reduced = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     const M = reduced ? 0.15 : 1;
-
-    let asciiOverlay = true;
-    let startTime = performance.now() - (reduced ? 9000 : 0);
-    let lastNow = performance.now();
+    let mode = 0, startTime = performance.now() - (reduced ? 9000 : 0), lastNow = performance.now();
     let tilt = 0, tiltTarget = 0;
     const bursts = [];
 
@@ -139,11 +126,9 @@
       back: x => { const c = 1.70158, d = c + 1; return 1 + d * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); },
     };
     const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(",");
-
-    // Rüzgâr: düzensiz esinti + parmakla eğme
     const windAt = e => (Math.sin(e * 1.15) + 0.35 * Math.sin(e * 2.9 + 1.3)) * 0.8;
     const swayRaw = e => (SWAY * windAt(e) + tilt * 5) * M;
-    const swayAt = e => swayRaw(e) * progress(BRANCH_TIMES, e);
+    const swayAt = e => swayRaw(e) * progress(T_BRANCH, e);
 
     function mulberry32(seed) {
       let a = seed >>> 0;
@@ -155,79 +140,58 @@
       };
     }
     const rng = mulberry32(23);
-    const dust = Array.from({ length: DUST_COUNT }, () => ({
-      x: rng() * FRAME_WIDTH, y: rng() * FRAME_HEIGHT, r: 0.45 + rng() * 1.25,
-      color: DUST_COLORS[Math.floor(rng() * DUST_COLORS.length)], phase: rng() * Math.PI * 2,
+    const dust = Array.from({ length: 240 }, () => ({
+      x: rng() * W, y: rng() * H, r: 0.45 + rng() * 1.25,
+      color: DUST_COLORS[Math.floor(rng() * 3)], phase: rng() * 6.28,
     }));
-    const stars = Array.from({ length: STAR_COUNT }, () => ({
-      x: rng() * FRAME_WIDTH, y: rng() * FRAME_HEIGHT * 0.8, r: 0.4 + rng() * 0.9, phase: rng() * 6.28,
-    }));
+    const stars = Array.from({ length: 80 }, () => ({ x: rng() * W, y: rng() * H * 0.8, r: 0.4 + rng() * 0.9, phase: rng() * 6.28 }));
     const TONES = FLOWERS.map((_, i) => {
       const k = ((i * 37) % 100) / 100;
-      return {
-        c0: mix([148, 88, 100], [176, 98, 122], k),
-        c1: mix([218, 160, 164], [238, 176, 192], k),
-        c2: mix([250, 208, 202], [255, 234, 238], k),
-      };
+      return { c0: mix([148,88,100],[176,98,122],k), c1: mix([218,160,164],[238,176,192],k), c2: mix([250,208,202],[255,234,238],k) };
     });
+    const bg = main.createRadialGradient(206, 330, 0, 206, 330, 480);
+    bg.addColorStop(0, "#1c1020"); bg.addColorStop(0.55, "#0b060d"); bg.addColorStop(1, "#000");
 
-    const bg = ctx.createRadialGradient(206, 330, 0, 206, 330, 480);
-    bg.addColorStop(0, "#1c1020");
-    bg.addColorStop(0.55, "#0b060d");
-    bg.addColorStop(1, "#000");
-
-    function quadBezier(p0, p1, p2, t) {
+    function quad(p0, p1, p2, t) {
       const u = 1 - t;
-      return [u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]];
+      return [u*u*p0[0] + 2*u*t*p1[0] + t*t*p2[0], u*u*p0[1] + 2*u*t*p1[1] + t*t*p2[1]];
     }
-
-    function catmullPoint(pts, t) {
+    function catmull(pts, t) {
       const n = pts.length - 1, x = clamp01(t) * n, i = Math.min(Math.floor(x), n - 1), f = x - i;
-      const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[Math.min(n, i + 1)], p3 = pts[Math.min(n, i + 2)];
-      const f2 = f * f, f3 = f2 * f;
-      const c = k => 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * f + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * f2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * f3);
+      const p0 = pts[Math.max(0, i-1)], p1 = pts[i], p2 = pts[Math.min(n, i+1)], p3 = pts[Math.min(n, i+2)];
+      const f2 = f*f, f3 = f2*f;
+      const c = k => 0.5 * (2*p1[k] + (-p0[k]+p2[k])*f + (2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*f2 + (-p0[k]+3*p1[k]-3*p2[k]+p3[k])*f3);
       return [c(0), c(1)];
     }
-
-    function drawCurve(pts, width, strokeStyle, alpha = 1) {
-      ctx.save();
-      ctx.globalAlpha *= alpha;
-      ctx.strokeStyle = strokeStyle; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    function drawCurve(pts, w, color) {
+      ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.lineJoin = "round";
       ctx.beginPath();
-      for (let i = 0; i <= 36; i++) {
-        const [x, y] = catmullPoint(pts, i / 36);
-        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-      }
+      for (let i = 0; i <= 36; i++) { const [x, y] = catmull(pts, i / 36); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
       ctx.stroke();
-      ctx.restore();
     }
-
-    // Gerçekten uçtan uca uzayan çizgi; rüzgâr serbest ucu daha çok büker.
     function growCurve(p0, p1, p2, amt, sway, color, w, alpha) {
       ctx.save();
       ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = "round";
       ctx.beginPath();
       for (let i = 0; i <= 20; i++) {
-        const u = amt * i / 20, q = quadBezier(p0, p1, p2, u), x = q[0] + sway * Math.pow(u, 1.4);
+        const u = amt * i / 20, q = quad(p0, p1, p2, u), x = q[0] + sway * Math.pow(u, 1.4);
         i ? ctx.lineTo(x, q[1]) : ctx.moveTo(x, q[1]);
       }
       ctx.stroke();
       ctx.restore();
     }
-
     function drawLeaf(p0, p1, p2, w, amt, sx) {
       const n = 14, L = [], R = [], pts = [];
-      for (let i = 0; i <= n; i++) pts.push(quadBezier(p0, p1, p2, amt * i / n));
+      for (let i = 0; i <= n; i++) pts.push(quad(p0, p1, p2, amt * i / n));
       for (let i = 0; i <= n; i++) {
-        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)];
-        let dx = b[0] - a[0], dy = b[1] - a[1];
+        const a = pts[Math.max(0, i-1)], b = pts[Math.min(n, i+1)];
+        let dx = b[0]-a[0], dy = b[1]-a[1];
         const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
         const hw = Math.sin(Math.PI * Math.pow(i / n, 0.75)) * w * 1.25;
-        L.push([pts[i][0] + sx - dy * hw, pts[i][1] + dx * hw]);
-        R.push([pts[i][0] + sx + dy * hw, pts[i][1] - dx * hw]);
+        L.push([pts[i][0] + sx - dy*hw, pts[i][1] + dx*hw]);
+        R.push([pts[i][0] + sx + dy*hw, pts[i][1] - dx*hw]);
       }
-      ctx.beginPath();
-      ctx.moveTo(L[0][0], L[0][1]);
+      ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]);
       L.forEach(q => ctx.lineTo(q[0], q[1]));
       for (let i = n; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]);
       ctx.closePath(); ctx.fill();
@@ -235,128 +199,95 @@
       pts.forEach((q, i) => i ? ctx.lineTo(q[0] + sx, q[1]) : ctx.moveTo(q[0] + sx, q[1]));
       ctx.stroke();
     }
+    function petalPath(L) {
+      ctx.beginPath(); ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(-L*.72, -L*.35, -L*.56, -L*1.12, -L*.1, -L*1.18);
+      ctx.lineTo(0, -L*.98); ctx.lineTo(L*.1, -L*1.18);
+      ctx.bezierCurveTo(L*.56, -L*1.12, L*.72, -L*.35, 0, 0);
+    }
 
-    function drawStars(e) {
+    function drawSky(e) {
       const fade = clamp01(e / 2);
+      ctx.fillStyle = "#ffeef0";
       for (const s of stars) {
         ctx.globalAlpha = fade * (0.18 + 0.32 * (0.5 + 0.5 * Math.sin(e * 1.3 * M + s.phase)));
-        ctx.fillStyle = "#ffeef0";
         ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
       }
       ctx.globalAlpha = 1;
-    }
-
-    function drawShootingStar(e) {
       if (e < 4 || reduced) return;
       const k = Math.floor((e - 4) / 6), ph = ((e - 4) % 6) / 0.9;
       if (ph >= 1) return;
-      const x0 = 40 + (k * 97) % 260, y0 = 30 + (k * 53) % 140;
-      const hx = x0 + ph * 170, hy = y0 + ph * 85;
+      const x0 = 40 + (k * 97) % 260, y0 = 30 + (k * 53) % 140, hx = x0 + ph * 170, hy = y0 + ph * 85;
       const g = ctx.createLinearGradient(hx - 45, hy - 22, hx, hy);
-      g.addColorStop(0, "rgba(255,230,230,0)");
-      g.addColorStop(1, `rgba(255,236,236,${0.85 * (1 - ph)})`);
+      g.addColorStop(0, "rgba(255,230,230,0)"); g.addColorStop(1, `rgba(255,236,236,${0.85 * (1 - ph)})`);
       ctx.strokeStyle = g; ctx.lineWidth = 1.3; ctx.lineCap = "round";
       ctx.beginPath(); ctx.moveTo(hx - 45, hy - 22); ctx.lineTo(hx, hy); ctx.stroke();
     }
 
     function drawMoon(e) {
-      const amt = E.out(progress(MOON_TIMES, e));
+      const amt = E.out(progress(T_MOON, e));
       if (amt <= 0) return;
-      const cx = MOON_CENTER[0], cy = MOON_CENTER[1] - MOON_RISE * (1 - amt);
-      const pulse = 1 + 0.06 * M * Math.sin(e * 0.8);
-      ctx.save();
+      const cx = MOON[0], cy = MOON[1] - 16 * (1 - amt), pulse = 1 + 0.06 * M * Math.sin(e * 0.8);
       for (let i = 7; i >= 1; i--) {
-        const r = MOON_RADIUS * (1 + i * 0.22);
-        const g = ctx.createRadialGradient(cx, cy, MOON_RADIUS * 0.6, cx, cy, r);
-        g.addColorStop(0, `rgba(226,150,160,${MOON_HALO * amt * (i / 7) * pulse})`);
+        const r = MOON_R * (1 + i * 0.22);
+        const g = ctx.createRadialGradient(cx, cy, MOON_R * 0.6, cx, cy, r);
+        g.addColorStop(0, `rgba(226,150,160,${0.15 * amt * (i / 7) * pulse})`);
         g.addColorStop(1, "rgba(226,150,160,0)");
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.283); ctx.fill();
       }
-      const mg = ctx.createRadialGradient(cx - 22, cy - 16, 12, cx, cy, MOON_RADIUS);
+      const mg = ctx.createRadialGradient(cx - 22, cy - 16, 12, cx, cy, MOON_R);
       mg.addColorStop(0, `rgba(255,228,225,${amt})`);
       mg.addColorStop(0.65, `rgba(255,212,198,${amt})`);
       mg.addColorStop(1, `rgba(158,104,124,${amt})`);
-      ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(cx, cy, MOON_RADIUS, 0, 6.283); ctx.fill();
-
+      ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(cx, cy, MOON_R, 0, 6.283); ctx.fill();
       ctx.fillStyle = `rgba(158,104,124,${0.16 * amt})`;
       for (const [dx, dy, r] of CRATERS) { ctx.beginPath(); ctx.arc(cx + dx, cy + dy, r, 0, 6.283); ctx.fill(); }
-
-      if (asciiOverlay) {
-        ctx.fillStyle = `rgba(90,45,65,${0.28 * amt})`;
-        ctx.font = "700 10px monospace";
-        const w = WORDS.moon;
-        for (let row = -8; row <= 8; row++) {
-          for (let col = -8; col <= 8; col++) {
-            const x = cx + col * 11, y = cy + row * 12;
-            if (Math.hypot(x - cx, y - cy) < MOON_RADIUS - 8) ctx.fillText(w[Math.abs(row * 7 + col * 3) % w.length], x - 3, y + 3);
-          }
-        }
-      }
-      ctx.restore();
     }
 
     function drawFlower(spec, e, idx) {
-      const [x, y, size, , , , layer] = spec;
-      const b = progress([BLOOM_TIMES[0] + idx * 0.04, BLOOM_TIMES[1] + idx * 0.04], e);
+      const [x, y, size, layer] = spec;
+      const b = progress([T_BLOOM[0] + idx * 0.04, T_BLOOM[1] + idx * 0.04], e);
       if (b <= 0) return;
-      const sway = swayAt(e);
-      const flutter = 1.4 * M * Math.sin(e * 2.3 + idx * 1.3) * b;
-      const bob = FLOWER_BOB * M * Math.sin(e * 1.7 + idx * 0.7);
-      const R = FLOWER_RADIUS * size, dim = layer < 0 ? BACK_DIM : 1, T = TONES[idx];
-      const breathe = 1 + 0.03 * M * Math.sin(e * 1.6 + idx);
-
+      const R = FR * size, dim = layer < 0 ? BACK_DIM : 1, T = TONES[idx];
+      const br = 1 + 0.03 * M * Math.sin(e * 1.6 + idx);
       ctx.save();
-      ctx.translate(x + sway + flutter, y + bob);
+      ctx.translate(x + swayAt(e) + 1.4 * M * Math.sin(e * 2.3 + idx * 1.3) * b, y + 1.1 * M * Math.sin(e * 1.7 + idx * 0.7));
       ctx.rotate(0.12 * M * Math.sin(e * 0.9 + idx) + (1 - E.out(b)) * 0.6);
-      ctx.scale(breathe, breathe);
-
+      ctx.scale(br, br);
       if (layer >= 0) {
         const gl = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 1.9);
-        gl.addColorStop(0, `rgba(255,190,200,${0.16 * b})`);
-        gl.addColorStop(1, "rgba(255,190,200,0)");
+        gl.addColorStop(0, `rgba(255,190,200,${0.16 * b})`); gl.addColorStop(1, "rgba(255,190,200,0)");
         ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(0, 0, R * 1.9, 0, 6.283); ctx.fill();
       }
-
-      for (let p = 0; p < PETAL_COUNT; p++) {
-        const pb = clamp01(b * 1.6 - p * 0.1);
+      for (let p = 0; p < 10; p++) {
+        const inner = p >= 5, q = p % 5;
+        const pb = clamp01(b * 1.6 - q * 0.1 - (inner ? 0.25 : 0));
         if (pb <= 0) continue;
-        const L = R * (0.2 + 0.8 * E.back(pb));
+        const L = R * (inner ? 0.62 : 1) * (0.2 + 0.8 * E.back(pb));
         ctx.save();
-        ctx.rotate((p * Math.PI * 2) / PETAL_COUNT + idx * 0.25 + (1 - pb) * 0.4);
-        const g = ctx.createRadialGradient(0, -L * 0.2, 1, 0, -L * 0.65, L * 1.1);
-        g.addColorStop(0, `rgba(${T.c0},${0.95 * dim})`);
-        g.addColorStop(0.55, `rgba(${T.c1},${0.96 * dim})`);
-        g.addColorStop(1, `rgba(${T.c2},${0.98 * dim})`);
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.bezierCurveTo(-L * 0.72, -L * 0.35, -L * 0.56, -L * 1.12, -L * 0.1, -L * 1.18);
-        ctx.lineTo(0, -L * 0.98);
-        ctx.lineTo(L * 0.1, -L * 1.18);
-        ctx.bezierCurveTo(L * 0.56, -L * 1.12, L * 0.72, -L * 0.35, 0, 0);
-        ctx.fill();
-        ctx.strokeStyle = `rgba(255,238,236,${0.28 * dim})`; ctx.lineWidth = 0.6; ctx.stroke();
-        ctx.strokeStyle = `rgba(120,60,76,${0.22 * dim})`;
-        ctx.beginPath(); ctx.moveTo(0, -L * 0.12); ctx.lineTo(0, -L * 0.8); ctx.stroke();
-
-        if (asciiOverlay && pb > 0.5) {
-          ctx.fillStyle = `rgba(98,42,50,${0.5 * dim * pb})`;
-          ctx.font = `700 ${Math.max(6, L * 0.2)}px monospace`;
-          const w = WORDS.petal;
-          for (let k = 0; k < 3; k++) ctx.fillText(w[(p * 3 + k + idx) % w.length], -L * 0.07, -L * (0.4 + k * 0.27));
+        ctx.rotate(q * 1.2566 + idx * 0.25 + (inner ? 0.63 : 0) + (1 - pb) * 0.4);
+        if (inner) {
+          ctx.fillStyle = `rgba(${T.c2},${0.9 * dim})`;
+          petalPath(L); ctx.fill();
+        } else {
+          const g = ctx.createRadialGradient(0, -L * 0.2, 1, 0, -L * 0.65, L * 1.1);
+          g.addColorStop(0, `rgba(${T.c0},${0.95 * dim})`);
+          g.addColorStop(0.55, `rgba(${T.c1},${0.96 * dim})`);
+          g.addColorStop(1, `rgba(${T.c2},${0.98 * dim})`);
+          ctx.fillStyle = g; petalPath(L); ctx.fill();
+          ctx.strokeStyle = `rgba(255,238,236,${0.28 * dim})`; ctx.lineWidth = 0.6; ctx.stroke();
+          ctx.strokeStyle = `rgba(120,60,76,${0.22 * dim})`;
+          ctx.beginPath(); ctx.moveTo(0, -L * 0.12); ctx.lineTo(0, -L * 0.8); ctx.stroke();
         }
         ctx.restore();
       }
-
       const sa = progress([0.55, 1], b);
-      if (sa > 0) {
-        for (let i = 0; i < 8; i++) {
-          const a = i * 0.785 + idx, len = R * 0.38 * sa, sx = Math.cos(a) * len, sy = Math.sin(a) * len;
-          ctx.strokeStyle = `rgba(140,60,84,${0.7 * dim})`; ctx.lineWidth = 0.7;
-          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(sx, sy); ctx.stroke();
-          ctx.fillStyle = `rgba(255,214,150,${dim})`;
-          ctx.beginPath(); ctx.arc(sx, sy, 0.95, 0, 6.283); ctx.fill();
-        }
+      for (let i = 0; i < 8 && sa > 0; i++) {
+        const a = i * 0.785 + idx, len = R * 0.38 * sa, sx = Math.cos(a) * len, sy = Math.sin(a) * len;
+        ctx.strokeStyle = `rgba(140,60,84,${0.7 * dim})`; ctx.lineWidth = 0.7;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(sx, sy); ctx.stroke();
+        ctx.fillStyle = `rgba(255,214,150,${dim})`;
+        ctx.beginPath(); ctx.arc(sx, sy, 0.95, 0, 6.283); ctx.fill();
       }
       ctx.fillStyle = `rgba(98,42,50,${dim})`;
       ctx.beginPath(); ctx.arc(0, 0, Math.max(1.8, R * 0.13), 0, 6.283); ctx.fill();
@@ -364,40 +295,33 @@
     }
 
     function drawWrap(e) {
-      const amt = E.out(progress(WRAP_TIMES, e));
+      const amt = E.out(progress(T_WRAP, e));
       if (amt <= 0) return;
       ctx.save();
-      ctx.globalAlpha = amt;
-      ctx.translate(swayRaw(e) * 0.55, 0);
+      ctx.globalAlpha = amt; ctx.translate(swayRaw(e) * 0.55, 0);
       const g = ctx.createLinearGradient(135, 390, 315, 575);
-      g.addColorStop(0, "rgba(243,229,245,0.92)");
-      g.addColorStop(0.55, "rgba(198,176,204,0.88)");
-      g.addColorStop(1, "rgba(158,139,147,0.95)");
+      g.addColorStop(0, "rgba(243,229,245,.92)"); g.addColorStop(0.55, "rgba(198,176,204,.88)"); g.addColorStop(1, "rgba(158,139,147,.95)");
       ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(255, 517); ctx.lineTo(135, 438);
-      ctx.quadraticCurveTo(222, 402, 312, 391);
-      ctx.lineTo(275, 517); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = "rgba(255,246,248,0.45)"; ctx.lineWidth = 1.5;
-      for (const [x1, y1, x2, y2] of [[262, 515, 185, 432], [265, 515, 228, 412], [268, 515, 276, 405]]) {
+      ctx.beginPath(); ctx.moveTo(255, 517); ctx.lineTo(135, 438);
+      ctx.quadraticCurveTo(222, 402, 312, 391); ctx.lineTo(275, 517); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "rgba(255,246,248,.45)"; ctx.lineWidth = 1.5;
+      for (const [x1, y1, x2, y2] of [[262,515,185,432],[265,515,228,412],[268,515,276,405]]) {
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
       }
       ctx.restore();
     }
 
     function drawBow(e) {
-      const amt = E.back(progress(BOW_TIMES, e));
+      const amt = E.back(progress(T_BOW, e));
       if (amt <= 0) return;
       ctx.save();
-      ctx.translate(KNOT[0] + RIBBON_SWAY * M * Math.sin(e * 1.4), KNOT[1] - 12);
+      ctx.translate(KNOT[0] + 5 * M * Math.sin(e * 1.4), KNOT[1] - 12);
       ctx.scale(amt, amt);
       for (const [pts, w] of BOW_TAILS) {
-        const wavy = pts.map(([px, py]) => [px + 2.8 * M * Math.sin(e * 2.2 + py * 0.06) * (py / 100), py]);
-        drawCurve(wavy, w, "#4b3b6e", 0.95);
+        drawCurve(pts.map(([px, py]) => [px + 2.8 * M * Math.sin(e * 2.2 + py * 0.06) * (py / 100), py]), w, "#4b3b6e");
       }
-      for (const [pts, w] of BOW_LOOPS) drawCurve(pts, w, "#6e5a9e", 0.98);
-      ctx.fillStyle = "#c4a8ee";
-      ctx.beginPath(); ctx.arc(0, 0, 5, 0, 6.283); ctx.fill();
+      for (const [pts, w] of BOW_LOOPS) drawCurve(pts, w, "#6e5a9e");
+      ctx.fillStyle = "#c4a8ee"; ctx.beginPath(); ctx.arc(0, 0, 5, 0, 6.283); ctx.fill();
       ctx.restore();
     }
 
@@ -409,76 +333,94 @@
       ctx.restore();
     }
 
+    // Sahneyi harflere çevirir: parlaklık harfi, renk rengi belirler
+    function drawGlyphs(e) {
+      mc.drawImage(sc, 0, 0, COLS, ROWS);
+      const d = mc.getImageData(0, 0, COLS, ROWS).data, tk = Math.floor(e * 4);
+      main.font = `700 ${CH}px Consolas, "JetBrains Mono", monospace`;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const i = (r * COLS + c) * 4, R = d[i], G = d[i+1], B = d[i+2];
+          const l = (0.3 * R + 0.59 * G + 0.11 * B) / 255;
+          if (l < 0.07) continue;
+          let k = Math.min(9, Math.floor(Math.sqrt(l) * 10));
+          if ((((c * 73856093) ^ (r * 19349663) ^ (tk * 83492791)) >>> 0) % 7 === 0) k = Math.max(1, k - 1);
+          main.fillStyle = `rgb(${Math.min(255, R * 1.5) | 0},${Math.min(255, G * 1.5) | 0},${Math.min(255, B * 1.5) | 0})`;
+          main.fillText(RAMP[k], c * CW, r * CH + CH * 0.85);
+        }
+      }
+    }
+
+    function drawRain(e) {
+      main.font = "10px Consolas, monospace";
+      for (let i = 0; i < 22; i++) {
+        const sp = 22 + (i * 37) % 30, len = 9 + (i * 5) % 8;
+        const head = (e * M * sp + i * 97) % (H + len * 10);
+        for (let j = 0; j < len; j++) {
+          const y = head - j * 10;
+          if (y < 0 || y > H) continue;
+          main.fillStyle = `rgba(255,170,190,${0.2 * (1 - j / len) * (j === 0 ? 2 : 1)})`;
+          main.fillText(CODE[(i * 3 + j + Math.floor(e * 3 * M)) % CODE.length], i * 19 + 6, y);
+        }
+      }
+    }
+
     function drawTerminal(e) {
-      if (!asciiOverlay) return;
       const shown = LOG.filter(l => l[0] <= e).slice(-3);
-      ctx.save();
-      ctx.font = "11px Consolas, 'JetBrains Mono', monospace";
+      main.font = "11px Consolas, 'JetBrains Mono', monospace";
       shown.forEach((l, i) => {
         const last = i === shown.length - 1;
         const n = Math.min(l[1].length, Math.floor((e - l[0]) * 30));
-        const cursor = last && Math.floor(e * 2) % 2 === 0 ? "▌" : "";
-        ctx.fillStyle = `rgba(255,206,196,${last ? 0.85 : 0.42})`;
-        ctx.fillText("> " + l[1].slice(0, n) + cursor, 20, 712 - (shown.length - 1 - i) * 16);
+        main.fillStyle = `rgba(255,206,196,${last ? 0.85 : 0.42})`;
+        main.fillText("> " + l[1].slice(0, n) + (last && Math.floor(e * 2) % 2 === 0 ? "▌" : ""), 20, 712 - (shown.length - 1 - i) * 16);
       });
-      ctx.restore();
     }
 
     function render(now) {
       const dt = Math.min(0.05, (now - lastNow) / 1000);
       lastNow = now;
-      const e = (now - startTime) / 1000;
+      const e = (now - startTime) / 1000, md = MODES[mode];
       tilt += (tiltTarget - tilt) * Math.min(1, dt * 3);
 
+      // 1) sahne
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
-
-      drawStars(e);
-      drawShootingStar(e);
+      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+      drawSky(e);
       drawMoon(e);
 
-      const bAmt = E.out(progress(BRANCH_TIMES, e));
-      const sway = swayAt(e);
-
-      const stemAmt = E.out(progress(LOWER_STEM_TIMES, e));
-      if (stemAmt > 0) for (const [p0, p1, p2, w] of LOWER_STEMS) growCurve(p0, p1, p2, stemAmt, sway * 0.25, "#704e48", w, 1);
-
+      const sway = swayAt(e), bAmt = E.out(progress(T_BRANCH, e)), stemAmt = E.out(progress(T_STEM, e));
+      if (stemAmt > 0) for (const [p0, p1, p2, w] of STEMS) growCurve(p0, p1, p2, stemAmt, sway * 0.25, "#704e48", w, 1);
       if (bAmt > 0) {
         FLOWERS.forEach(([x, y], idx) => {
           const start = [KNOT[0] - 6 + 12 * ((idx * 0.618) % 1), KNOT[1]];
-          const ctrl = [236 + 0.22 * (x - BOUQUET_CENTER[0]), 428 + 0.12 * (y - BOUQUET_CENTER[1])];
+          const ctrl = [236 + 0.22 * (x - CENTER[0]), 428 + 0.12 * (y - CENTER[1])];
           growCurve(start, ctrl, [x, y], bAmt, sway, "#5c3f3a", 1.2, 0.72);
         });
       }
+      FLOWERS.forEach((s, i) => { if (s[3] < 0) drawFlower(s, e, i); });
 
-      FLOWERS.forEach((s, i) => { if (s[6] < 0) drawFlower(s, e, i); });
-
-      const leafAmt = E.out(progress(LEAF_TIMES, e));
+      const leafAmt = E.out(progress(T_LEAF, e));
       if (leafAmt > 0) {
         ctx.save();
-        ctx.globalAlpha = 0.95; ctx.fillStyle = "rgba(112,128,96,0.95)";
-        ctx.strokeStyle = "rgba(205,220,185,0.35)"; ctx.lineWidth = 0.8; ctx.lineJoin = "round";
+        ctx.globalAlpha = 0.95; ctx.fillStyle = "rgba(112,128,96,.95)";
+        ctx.strokeStyle = "rgba(205,220,185,.35)"; ctx.lineWidth = 0.8; ctx.lineJoin = "round";
         for (const [p0, p1, p2, w] of LEAVES) drawLeaf(p0, p1, p2, w, leafAmt, sway * 0.8);
         ctx.restore();
       }
-
-      FLOWERS.forEach((s, i) => { if (s[6] >= 0) drawFlower(s, e, i); });
+      FLOWERS.forEach((s, i) => { if (s[3] >= 0) drawFlower(s, e, i); });
       drawWrap(e);
       drawBow(e);
 
-      const petalAmt = progress(PETAL_TIMES, e);
+      const petalAmt = progress(T_PETAL, e);
       if (petalAmt > 0) {
-        for (const [pts, count, spread, span, alphaScale] of PETAL_PATHS) {
+        for (const [pts, count, spread, off, a] of PETAL_PATHS) {
           for (let k = 0; k < count; k++) {
-            const phase = (e * 0.14 * M + k / Math.max(1, count) + span[0]) % 1.0;
-            const [px, py] = catmullPoint(pts, phase);
-            const drift = spread * 0.25 * Math.sin(e * 2.2 + k * 1.7);
-            drawPetal(px + drift, py, e * 1.8 * M + k, 0.35 + 0.65 * Math.abs(Math.cos(e * 2.4 + k * 2)), petalAmt * alphaScale * 0.85, "#fad0ca");
+            const [px, py] = catmull(pts, (e * 0.14 * M + k / count + off) % 1);
+            drawPetal(px + spread * 0.25 * Math.sin(e * 2.2 + k * 1.7), py, e * 1.8 * M + k,
+              0.35 + 0.65 * Math.abs(Math.cos(e * 2.4 + k * 2)), petalAmt * a * 0.85, "#fad0ca");
           }
         }
       }
-
       for (let i = bursts.length - 1; i >= 0; i--) {
         const p = bursts[i];
         p.life -= dt;
@@ -486,35 +428,39 @@
         p.vy += 90 * dt; p.vx *= 0.99; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
         drawPetal(p.x, p.y, p.rot, 0.35 + 0.65 * Math.abs(Math.cos(p.rot * 1.7)), clamp01(p.life / 0.8) * 0.9, p.color);
       }
-
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
       for (const d of dust) {
-        const y = (d.y + e * M * (10 + d.r * 8)) % FRAME_HEIGHT;
-        const x = d.x + 4 * Math.sin(e * 1.3 * M + d.phase);
         ctx.globalAlpha = 0.6 + 0.4 * Math.sin(e * 2 + d.phase);
         ctx.fillStyle = d.color;
-        ctx.beginPath(); ctx.arc(x, y, d.r, 0, 6.283); ctx.fill();
+        ctx.beginPath();
+        ctx.arc(d.x + 4 * Math.sin(e * 1.3 * M + d.phase), (d.y + e * M * (10 + d.r * 8)) % H, d.r, 0, 6.283);
+        ctx.fill();
       }
       ctx.restore();
 
-      drawTerminal(e);
+      // 2) ekran: gökyüzü, kod yağmuru, boya katmanı, harf katmanı
+      main.setTransform(dpr, 0, 0, dpr, 0, 0);
+      main.globalAlpha = 1; main.globalCompositeOperation = "source-over";
+      main.fillStyle = bg; main.fillRect(0, 0, W, H);
+      if (md.g) drawRain(e);
+      if (md.p) {
+        main.globalCompositeOperation = "lighter"; main.globalAlpha = md.p;
+        main.drawImage(sc, 0, 0, W, H);
+        main.globalCompositeOperation = "source-over"; main.globalAlpha = 1;
+      }
+      if (md.g) { drawGlyphs(e); drawTerminal(e); }
       requestAnimationFrame(render);
     }
 
-    function toFrame(ev) {
+    const toFrame = ev => {
       const r = canvas.getBoundingClientRect();
-      return [(ev.clientX - r.left) / r.width * FRAME_WIDTH, (ev.clientY - r.top) / r.height * FRAME_HEIGHT];
-    }
-
-    canvas.addEventListener("pointermove", ev => {
-      tiltTarget = (toFrame(ev)[0] / FRAME_WIDTH - 0.5) * 2;
-    });
+      return [(ev.clientX - r.left) / r.width * W, (ev.clientY - r.top) / r.height * H];
+    };
+    canvas.addEventListener("pointermove", ev => { tiltTarget = (toFrame(ev)[0] / W - 0.5) * 2; });
     canvas.addEventListener("pointerleave", () => { tiltTarget = 0; });
-
     canvas.addEventListener("pointerdown", ev => {
-      const [x, y] = toFrame(ev);
-      const shades = ["#fad0ca", "#f6b9c6", "#ffe4e8", "#eeaabb"];
+      const [x, y] = toFrame(ev), shades = ["#fad0ca", "#f6b9c6", "#ffe4e8", "#eeaabb"];
       for (let i = 0; i < 16 && bursts.length < 300; i++) {
         const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4, s = 40 + Math.random() * 110;
         bursts.push({
@@ -524,11 +470,11 @@
         });
       }
     });
-
-    replayBtn.addEventListener("click", () => { startTime = performance.now(); bursts.length = 0; });
-    asciiBtn.addEventListener("click", () => {
-      asciiOverlay = !asciiOverlay;
-      asciiBtn.textContent = `ASCII: ${asciiOverlay ? "Açık" : "Kapalı"}`;
+    document.getElementById("replayBtn").addEventListener("click", () => { startTime = performance.now(); bursts.length = 0; });
+    const modeBtn = document.getElementById("modeBtn");
+    modeBtn.addEventListener("click", () => {
+      mode = (mode + 1) % MODES.length;
+      modeBtn.textContent = "Mod: " + MODES[mode].n;
     });
 
     requestAnimationFrame(render);
